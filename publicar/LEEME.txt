@@ -1,0 +1,130 @@
+﻿VIZZIUZ LAUNCHER 1.0
+Launcher de juegos y emulador ligero para Windows 10 o superior (64 bits).
+
+EMPEZAR
+1. Descomprime toda la carpeta (no ejecutes el programa desde dentro del zip).
+2. Ejecuta descargar_nucleos.bat una vez, con internet.
+3. Abre VizziuzLauncher.exe.
+Si Windows muestra "Windows protegio su PC", es porque el programa no esta
+firmado: pulsa "Mas informacion" y "Ejecutar de todas formas" solo si lo
+descargaste de la pagina oficial del autor.
+
+JUEGOS
+- PC: detecta Steam, Epic e itch.io. Para otros, arrastra el .exe a la ventana.
+- Consolas: copia tus juegos en roms\nes, snes, gb, gbc, gba, ds, n64, ps1,
+  megadrive, mastersystem, gamegear, pcengine, arcade o mame (las carpetas se crean
+  al abrir el programa) y pulsa F5. Solo salen las pestanas de consolas con juegos.
+- Arcade: zips del set de FinalBurn Neo, sin cambiarles el nombre. Las BIOS,
+  como neogeo.zip, van en la misma carpeta.
+- MAME: en roms\mame, zips del set MAME 2003-Plus (basado en MAME 0.78), sin
+  cambiarles el nombre. Las BIOS van en la misma carpeta. Los de sets mas nuevos
+  pueden no abrir. Sin logros, y el guardado rapido no sirve en todos los juegos.
+- PC Engine CD: necesita syscard3.pce en la carpeta bios.
+- Dreamcast: juegos en roms\dreamcast (.chd, .cdi, o una carpeta con el .gdi).
+  Funciona sin BIOS; si tienes la tuya, pon dc_boot.bin y dc_flash.bin en bios\dc
+  (mejora la compatibilidad). Necesita OpenGL 3.3 y es la que mas equipo pide.
+- PS1: necesita BIOS. Ver la carpeta bios.
+- N64: necesita una tarjeta de video con OpenGL 3.3.
+- Doom: descarga Woof! (zip win64) de github.com/fabiangreffrath/woof/releases y
+  descomprimelo en la carpeta woof. Copia tus .wad en roms\doom y pulsa F5.
+  Dentro del juego mandan los controles y menus de Woof!.
+No se incluyen juegos ni BIOS. Usa solo copias de lo que te pertenece.
+
+CONTROLES
+- F3 o el boton Controles: cambiar teclado y mando de cada consola.
+- C (Start en el mando): anadir el juego elegido a colecciones.
+- Jugando: Esc pausa, F5 guarda estado, F8 carga estado.
+- Hay 6 ranuras por juego: se eligen desde la pausa o con F6 y F7.
+- Espacio: avance rapido (F4 lo deja fijo). F12: captura, en la carpeta capturas.
+- Con mando: Back + Start abre la pausa, Back + R1 avance rapido, Back + L1 captura.
+
+RECIENTES Y COLECCIONES
+- Recientes muestra los ultimos 20 juegos abiertos.
+- Colecciones trae Pendientes y Terminados; puedes crear las tuyas (por saga,
+  por ejemplo) y borrarlas. Borrar una coleccion no borra ningun juego.
+
+LOGROS (opcional, RetroAchievements)
+- Boton Logros (tecla L o R3 en el mando): entra con tu cuenta gratis de
+  retroachievements.org. Necesita internet.
+- Jugando, la lista de logros esta en el menu de pausa (tecla L).
+- Funciona en modo softcore. Puede salir el aviso "Unknown Emulator" porque
+  este launcher no es un emulador reconocido por RetroAchievements.
+- Los discos .chd, .cdi y .pbp todavia no se pueden identificar.
+- La contrasena no se guarda. No compartas tu archivo datos\logros.txt.
+
+ACTUALIZACIONES
+- Al abrirse, el launcher consulta GitHub para ver si hay una version nueva.
+  Solo avisa: no descarga ni instala nada por su cuenta.
+- Boton i (tecla I o F1, L3 en el mando): version, enlaces y busqueda manual.
+- Para actualizar: cierra el launcher, baja el zip nuevo y descomprimelo encima
+  de la carpeta anterior. Tus juegos, partidas y datos se conservan.
+
+PORTADAS Y DESCRIPCIONES (opcional)
+Pulsa F2 y pega tus propias claves de SteamGridDB y RAWG. Guarda el archivo y
+pulsa F5. No compartas tu archivo datos\claves.txt.
+
+------------------------------------------------------------------------------
+
+VIZZIUZ LAUNCHER 1.0
+Lightweight game launcher and emulator for Windows 10 or later (64-bit).
+
+GETTING STARTED
+1. Extract the whole folder (do not run the program from inside the zip).
+2. Run descargar_nucleos.bat once, with internet.
+3. Open VizziuzLauncher.exe and click "ES | en" for English.
+If Windows shows "Windows protected your PC", it is because the program is not
+signed: click "More info" and "Run anyway" only if you got it from the author's
+official page.
+
+GAMES
+- PC: detects Steam, Epic and itch.io. For others, drag the .exe onto the window.
+- Consoles: copy your games into roms\nes, snes, gb, gbc, gba, ds, n64, ps1,
+  megadrive, mastersystem, gamegear, pcengine, arcade or mame (created when the
+  program opens) and press F5. Only consoles with games get a tab.
+- Arcade: zips from the FinalBurn Neo set, keep their names. BIOS files such as
+  neogeo.zip go in the same folder.
+- MAME: in roms\mame, zips from the MAME 2003-Plus set (based on MAME 0.78), keep
+  their names. BIOS files go in the same folder. Newer sets may not load. No
+  achievements, and save states do not work in every game.
+- PC Engine CD: needs syscard3.pce in the bios folder.
+- Dreamcast: games go in roms\dreamcast (.chd, .cdi, or a folder with the .gdi).
+  Works without a BIOS; if you have your own, put dc_boot.bin and dc_flash.bin in
+  bios\dc (better compatibility). Needs OpenGL 3.3; it is the most demanding one.
+- PS1 needs a BIOS (see the bios folder). N64 needs OpenGL 3.3.
+- Doom: download Woof! (win64 zip) from github.com/fabiangreffrath/woof/releases
+  and extract it into the woof folder. Copy your .wad files into roms\doom and
+  press F5. In game, Woof!'s own controls and menus apply.
+No games or BIOS files are included. Use only copies of what you own.
+
+CONTROLS
+- F3 or the Controls button: remap keyboard and controller per console.
+- C (Start on the controller): add the selected game to collections.
+- In game: Esc pause, F5 save state, F8 load state.
+- 6 slots per game: pick them from the pause menu or with F6 and F7.
+- Space: fast forward (F4 locks it). F12: screenshot, in the capturas folder.
+- Controller: Back + Start pause, Back + R1 fast forward, Back + L1 screenshot.
+
+RECENT AND COLLECTIONS
+- Recent shows the last 20 games you opened.
+- Collections come with Backlog and Finished; you can create your own (per
+  series, for example) and delete them. Deleting one does not delete any game.
+
+ACHIEVEMENTS (optional, RetroAchievements)
+- Logros button (L key or R3 on the controller): sign in with your free
+  retroachievements.org account. Needs internet.
+- In game, the achievement list is in the pause menu (L key).
+- Runs in softcore mode. An "Unknown Emulator" notice may show because this
+  launcher is not an emulator recognised by RetroAchievements.
+- .chd, .cdi and .pbp discs cannot be identified yet.
+- Your password is not stored. Do not share your datos\logros.txt file.
+
+UPDATES
+- On start, the launcher asks GitHub whether there is a new version. It only
+  tells you: nothing is downloaded or installed by itself.
+- The i button (I or F1 key, L3 on the controller): version, links and manual check.
+- To update: close the launcher, download the new zip and extract it over the
+  old folder. Your games, saves and data are kept.
+
+COVERS AND DESCRIPTIONS (optional)
+Press F2 and paste your own SteamGridDB and RAWG keys, save, and press F5.
+Do not share your datos\claves.txt file.

@@ -1,0 +1,3 @@
+﻿PS1: copia aqui tu BIOS (scph5500.bin, scph5501.bin o scph5502.bin).
+PS1: copy your BIOS file here (scph5500.bin, scph5501.bin or scph5502.bin).
+Dreamcast (opcional / optional): bios\dc\dc_boot.bin, dc_flash.bin
