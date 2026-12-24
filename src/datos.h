@@ -10,7 +10,7 @@ static const Consola CONSOLAS[] = {
     {"GB",   "gb",   ".gb",             "gambatte"},
     {"GBC",  "gbc",  ".gbc",            "gambatte"},
     {"GBA",  "gba",  ".gba",            "mgba"},
-    {"PS1",  "ps1",  ".cue .chd .pbp",  "pcsx_rearmed"},
+    {"PS1",  "ps1",  ".cue .chd .pbp .bin .img",  "pcsx_rearmed"},
     {"DS",   "ds",   ".nds",            "desmume"},
     {"N64",  "n64",  ".z64 .n64 .v64",  "mupen64plus_next"},
     {"MD",   "megadrive",    ".md .gen .smd .bin",  "genesis_plus_gx"},

@@ -1,4 +1,4 @@
-﻿VIZZIUZ LAUNCHER 1.0
+﻿VIZZIUZ LAUNCHER 1.1
 Launcher de juegos y emulador ligero para Windows 10 o superior (64 bits).
 
 EMPEZAR
@@ -23,7 +23,7 @@ JUEGOS
 - Dreamcast: juegos en roms\dreamcast (.chd, .cdi, o una carpeta con el .gdi).
   Funciona sin BIOS; si tienes la tuya, pon dc_boot.bin y dc_flash.bin en bios\dc
   (mejora la compatibilidad). Necesita OpenGL 3.3 y es la que mas equipo pide.
-- PS1: necesita BIOS. Ver la carpeta bios.
+- PS1: necesita BIOS (ver la carpeta bios). Acepta .cue, .chd, .pbp, .bin e .img.
 - N64: necesita una tarjeta de video con OpenGL 3.3.
 - Doom: descarga Woof! (zip win64) de github.com/fabiangreffrath/woof/releases y
   descomprimelo en la carpeta woof. Copia tus .wad en roms\doom y pulsa F5.
@@ -65,7 +65,7 @@ pulsa F5. No compartas tu archivo datos\claves.txt.
 
 ------------------------------------------------------------------------------
 
-VIZZIUZ LAUNCHER 1.0
+VIZZIUZ LAUNCHER 1.1
 Lightweight game launcher and emulator for Windows 10 or later (64-bit).
 
 GETTING STARTED
@@ -90,7 +90,7 @@ GAMES
 - Dreamcast: games go in roms\dreamcast (.chd, .cdi, or a folder with the .gdi).
   Works without a BIOS; if you have your own, put dc_boot.bin and dc_flash.bin in
   bios\dc (better compatibility). Needs OpenGL 3.3; it is the most demanding one.
-- PS1 needs a BIOS (see the bios folder). N64 needs OpenGL 3.3.
+- PS1 needs a BIOS (see the bios folder) and takes .cue, .chd, .pbp, .bin, .img. N64 needs OpenGL 3.3.
 - Doom: download Woof! (win64 zip) from github.com/fabiangreffrath/woof/releases
   and extract it into the woof folder. Copy your .wad files into roms\doom and
   press F5. In game, Woof!'s own controls and menus apply.

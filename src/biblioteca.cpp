@@ -359,6 +359,19 @@ void Biblioteca::buscarItch() {
     }
 }
 
+// Un .bin o .img que ya figura en un .cue de su carpeta se abre desde el .cue, no suelto
+static bool estaEnCue(const fs::path& imagen) {
+    const std::string nombre = minus(utf8(imagen.filename()));
+    std::error_code ec;
+    for (fs::directory_iterator it(imagen.parent_path(), ec), fin; !ec && it != fin; it.increment(ec)) {
+        if (minus(utf8(it->path().extension())) != ".cue") continue;
+        const std::string cue = minus(leer(it->path()));
+        if (cue.find("\"" + nombre + "\"") != std::string::npos ||        // FILE "juego.bin"
+            cue.find("file " + nombre + " ") != std::string::npos) return true;  // sin comillas
+    }
+    return false;
+}
+
 void Biblioteca::buscarRoms() {
     // FinalBurn Neo y MAME exigen nombres cortos ("mslug.zip"): la lista da el titulo completo
     std::map<std::string, std::string> arcade;
@@ -390,6 +403,8 @@ void Biblioteca::buscarRoms() {
         const std::string archivo = utf8(it->path().stem());
         const bool esArcade = std::string(c.sistema) == "Arcade" || std::string(c.sistema) == "MAME";
         if (esArcade && BIOS_ARCADE.find(" " + minus(archivo) + " ") != std::string::npos) continue;
+        if (std::string(c.sistema) == "PS1" && (ext == ".bin" || ext == ".img") &&
+            (minus(archivo).rfind("scph", 0) == 0 || estaEnCue(it->path()))) continue;   // BIOS o ya listado
         Juego g;
         g.id = std::string(c.carpeta) + ":" + utf8(it->path().lexically_relative(raiz));
         // Dreamcast en .gdi/.cue suele llamarse "disc": el nombre bueno es el de la carpeta
