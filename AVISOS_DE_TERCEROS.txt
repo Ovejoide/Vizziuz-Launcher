@@ -1,0 +1,82 @@
+AVISOS DE TERCEROS / THIRD-PARTY NOTICES
+
+La licencia MIT de LICENCIA.txt cubre solo el codigo de Vizziuz Launcher.
+The MIT license in LICENCIA.txt covers only the Vizziuz Launcher code.
+
+1. Incluido dentro del programa / Built into the program
+--------------------------------------------------------
+SDL2 (zlib license), Copyright (C) 1997-2026 Sam Lantinga
+  https://github.com/libsdl-org/SDL
+stb_truetype, stb_image, stb_image_write (public domain or MIT), Sean Barrett
+  https://github.com/nothings/stb
+libretro API, libretro.h (MIT license)
+  Copyright (C) 2010-2024 The RetroArch team
+  https://github.com/libretro/RetroArch
+rcheevos (MIT license), Copyright (c) 2018 RetroAchievements.org
+  https://github.com/RetroAchievements/rcheevos
+GCC and MinGW-w64 runtime libraries (GCC Runtime Library Exception and
+  permissive licenses)  https://www.mingw-w64.org
+
+zlib license (SDL2 and SDL_GameControllerDB):
+  This software is provided 'as-is', without any express or implied warranty.
+  In no event will the authors be held liable for any damages arising from the
+  use of this software. Permission is granted to anyone to use this software
+  for any purpose, including commercial applications, and to alter it and
+  redistribute it freely, subject to the following restrictions: (1) the origin
+  of this software must not be misrepresented; (2) altered source versions must
+  be plainly marked as such; (3) this notice may not be removed or altered from
+  any source distribution.
+
+MIT license (libretro.h): see the text in LICENCIA.txt, with the copyright
+line of the RetroArch team shown above.
+
+MIT license (rcheevos): the same text, with the copyright line
+"Copyright (c) 2018 RetroAchievements.org".
+
+2. Incluido como archivo / Shipped as a file
+--------------------------------------------
+gamecontrollerdb.txt: SDL_GameControllerDB (zlib license)
+  https://github.com/mdqinc/SDL_GameControllerDB
+
+arcade_nombres.txt: titulos de arcade tomados de gamelist.txt de FinalBurn Neo
+/ Arcade titles taken from FinalBurn Neo's gamelist.txt
+  https://github.com/libretro/FBNeo
+
+3. Nucleos: NO vienen en este paquete / Cores: NOT included
+-----------------------------------------------------------
+descargar_nucleos.bat los baja del sitio oficial de libretro. Cada uno tiene
+su propia licencia. / Downloaded from the official libretro buildbot. Each one
+has its own license.
+
+  fceumm            (NES)     GPL-2.0   https://github.com/libretro/libretro-fceumm
+  snes9x2010        (SNES)    No comercial / Non-commercial
+                                        https://github.com/libretro/snes9x2010
+  gambatte          (GB, GBC) GPL-2.0   https://github.com/libretro/gambatte-libretro
+  mgba              (GBA)     MPL-2.0   https://github.com/libretro/mgba
+  pcsx_rearmed      (PS1)     GPL-2.0   https://github.com/libretro/pcsx_rearmed
+  desmume           (DS)      GPL-2.0   https://github.com/libretro/desmume
+  mupen64plus_next  (N64)     GPL-2.0   https://github.com/libretro/mupen64plus-libretro-nx
+  genesis_plus_gx   (MD, SMS, GG) No comercial / Non-commercial
+                                        https://github.com/libretro/Genesis-Plus-GX
+  mednafen_pce_fast (PC Engine)   GPL-2.0  https://github.com/libretro/beetle-pce-fast-libretro
+  fbneo             (Arcade)      No comercial / Non-commercial
+                                        https://github.com/libretro/FBNeo
+  mame2003_plus     (MAME)        Licencia MAME 0.78, no comercial / Non-commercial
+                                        https://github.com/libretro/mame2003-plus-libretro
+  flycast           (Dreamcast) GPL-2.0 https://github.com/flyinghead/flycast
+
+Woof! (Doom), GPL-2.0: es un programa aparte, no viene en el paquete.
+Woof! is a separate program, not included.
+  https://github.com/fabiangreffrath/woof
+
+4. Servicios / Services
+-----------------------
+Portadas / Covers: SteamGridDB (https://www.steamgriddb.com)
+Datos de juegos / Game data: RAWG (https://rawg.io)
+Logros / Achievements: RetroAchievements (https://retroachievements.org)
+Cada persona usa su propia clave o cuenta. / Each user needs their own key or account.
+
+Las marcas y nombres de consolas y juegos pertenecen a sus propietarios. Este
+programa no esta afiliado a ellos ni incluye juegos ni BIOS.
+Console and game names are trademarks of their owners. This program is not
+affiliated with them and includes no games or BIOS files.
