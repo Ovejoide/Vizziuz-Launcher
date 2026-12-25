@@ -1,6 +1,7 @@
 #include "reproductor.h"
 #include "json.h"
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
@@ -14,6 +15,8 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <mmdeviceapi.h>
+#include <audiopolicy.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 #include <winhttp.h>
@@ -1068,6 +1071,224 @@ void Reproductor::soltar() {
 }
 
 // --- Musica en VLC ---
+#ifdef _WIN32
+namespace {
+// El proceso se cierra cuando se cierre lo que devuelve, tambien si el launcher falla. nullptr si no se pudo
+HANDLE atar(HANDLE proceso) {
+    HANDLE t = CreateJobObjectW(nullptr, nullptr);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limite = {};
+    limite.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (t && SetInformationJobObject(t, JobObjectExtendedLimitInformation, &limite, sizeof limite) && AssignProcessToJobObject(t, proceso)) return t;
+    if (t) CloseHandle(t);
+    return nullptr;
+}
+
+// Volumen de un programa en el mezclador de Windows, de 0 a 1. poner < 0: solo leerlo. -1 si aun no suena
+float volumenDe(DWORD pid, float poner) {
+    float hay = -1;
+    IMMDeviceEnumerator* todos = nullptr;
+    IMMDevice* salida = nullptr;
+    IAudioSessionManager2* gestor = nullptr;
+    IAudioSessionEnumerator* sesiones = nullptr;
+    int n = 0;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&todos)) &&
+        SUCCEEDED(todos->GetDefaultAudioEndpoint(eRender, eMultimedia, &salida)) &&
+        SUCCEEDED(salida->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, (void**)&gestor)) &&
+        SUCCEEDED(gestor->GetSessionEnumerator(&sesiones)) && SUCCEEDED(sesiones->GetCount(&n)))
+        for (int i = 0; i < n; ++i) {
+            IAudioSessionControl* una = nullptr;
+            IAudioSessionControl2* mas = nullptr;
+            ISimpleAudioVolume* v = nullptr;
+            DWORD suyo = 0;
+            if (SUCCEEDED(sesiones->GetSession(i, &una)) && SUCCEEDED(una->QueryInterface(__uuidof(IAudioSessionControl2), (void**)&mas)) &&
+                SUCCEEDED(mas->GetProcessId(&suyo)) && suyo == pid && SUCCEEDED(mas->QueryInterface(__uuidof(ISimpleAudioVolume), (void**)&v))) {
+                if (poner >= 0) v->SetMasterVolume(std::min(poner, 1.f), nullptr);
+                v->GetMasterVolume(&hay);
+            }
+            if (v) v->Release();
+            if (mas) mas->Release();
+            if (una) una->Release();
+        }
+    if (sesiones) sesiones->Release();
+    if (gestor) gestor->Release();
+    if (salida) salida->Release();
+    if (todos) todos->Release();
+    return hay;
+}
+
+// Lo que va contando MPC-BE. Solo lo toca su hilo
+struct ConMpc {
+    HWND ventana = nullptr;
+    int carga = 0;                    // 0 nada, 1 abriendo, 2 abierta, 3 cerrando
+    bool fin = false, pausa = false;
+    bool intento = false, mala = false;   // empezo a abrir la cancion, y no pudo
+    double segundos = 0;
+    int duracion = 0;
+};
+// Sus avisos ("no se puede abrir...") no los ve nadie y lo dejarian esperando
+BOOL CALLBACK cerrarAviso(HWND w, LPARAM) {
+    wchar_t clase[16] = {};
+    GetClassNameW(w, clase, 15);
+    if (!wcscmp(clase, L"#32770") && IsWindowVisible(w)) PostMessageW(w, WM_CLOSE, 0, 0);
+    return TRUE;
+}
+LRESULT CALLBACK oyenteMpc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg != WM_COPYDATA) return DefWindowProcW(w, msg, wp, lp);
+    auto* c = (ConMpc*)GetWindowLongPtrW(w, GWLP_USERDATA);
+    const auto* d = (const COPYDATASTRUCT*)lp;
+    if (!c || !d->lpData || d->cbData < sizeof(wchar_t)) return TRUE;
+    std::wstring s((const wchar_t*)d->lpData, d->cbData / sizeof(wchar_t));
+    s.resize(wcslen(s.c_str()));
+    switch (d->dwData) {
+        case 0x50000000: c->ventana = (HWND)wp; break;
+        case 0x50000001:
+            c->carga = _wtoi(s.c_str());
+            if (c->carga == 1) c->intento = true;
+            else if (c->carga == 2) c->mala = false;
+            else if (c->intento && (c->carga == 0 || c->carga > 3)) c->mala = true;
+            break;
+        case 0x50000002: c->pausa = _wtoi(s.c_str()) == 1; break;
+        case 0x50000003: c->duracion = _wtoi(s.c_str() + (s.rfind(L'|') == std::wstring::npos ? 0 : s.rfind(L'|') + 1)); break;
+        case 0x50000007: case 0x50000008: if (c->carga == 2) c->segundos = _wtof(s.c_str()); break;
+        case 0x50000009: if (c->carga == 2) c->fin = true; break;        // al cambiar de archivo tambien avisa: ese no cuenta
+    }
+    return TRUE;
+}
+}  // namespace
+
+// MPC-BE no tiene modo sin ventana: se abre en un escritorio de Windows que no se ve. La cola la lleva el launcher,
+// que le da las canciones de una en una
+void ReproductorMusica::seguirMpcBe(std::string exe, std::vector<std::string> canciones) {
+    static std::atomic<int> cuantos{0};
+    const std::wstring nombre = L"VizziuzMusica" + std::to_wstring(GetCurrentProcessId()) + L"_" + std::to_wstring(++cuantos);
+    HDESK escritorio = CreateDesktopW(nombre.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+    ConMpc mpc;
+    HWND w = nullptr;
+    PROCESS_INFORMATION pi = {};
+    if (escritorio && SetThreadDesktop(escritorio)) {        // los mensajes no pasan de un escritorio a otro: este hilo va alli
+        WNDCLASSW wc = {};
+        wc.lpfnWndProc = oyenteMpc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"VizziuzMusicaMpc";
+        RegisterClassW(&wc);
+        w = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    }
+    if (w) {
+        SetWindowLongPtrW(w, GWLP_USERDATA, (LONG_PTR)&mpc);
+        std::wstring orden_ = citar(ancho(exe)) + L" /new /minimized /nofocus /slave " + std::to_wstring((int)(INT_PTR)w);
+        STARTUPINFOW si = {};
+        si.cb = sizeof si;
+        si.lpDesktop = (LPWSTR)nombre.c_str();
+        if (CreateProcessW(ancho(exe).c_str(), &orden_[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+            CloseHandle(pi.hThread);
+            atado = atar(pi.hProcess);
+            if (!atado) TerminateProcess(pi.hProcess, 0);
+        }
+    }
+    fallo = !atado;
+    lanzado = true;
+    const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    const int n = (int)canciones.size();
+    std::vector<int> orden(n);
+    for (int i = 0; i < n; ++i) orden[i] = i;
+    std::mt19937 azar{std::random_device{}()};
+    int va = 0, malas = 0;
+    bool pedida = false, conVolumen = false;
+    DWORD desde = GetTickCount(), ultimo = 0, ultimoVolumen = 0, ultimoAviso = 0;
+    auto poner = [&](int cual) {
+        va = cual;
+        mpc.fin = mpc.intento = mpc.mala = false;
+        mpc.carga = 0;
+        mpc.segundos = 0;
+        mpc.duracion = 0;
+        enviarMpc(mpc.ventana, w, 0xA0000000, fs::u8path(canciones[orden[va]]).make_preferred().wstring());
+        desde = GetTickCount();
+    };
+    auto terminar = [&] {
+        std::lock_guard<std::mutex> g(m);
+        e.cerrado = true;
+    };
+    // La que sigue sola; false si ya no hay
+    auto seguirCola = [&] {
+        if (repetir == 2) poner(va);
+        else if (va + 1 < n) poner(va + 1);
+        else if (repetir == 1) poner(0);
+        else return false;
+        return true;
+    };
+    while (!salir && !fallo) {
+        MsgWaitForMultipleObjects(1, &pi.hProcess, FALSE, 60, QS_ALLINPUT);
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+        const DWORD ahora = GetTickCount();
+        if (!sigueAbierto(pi.hProcess) || (!mpc.ventana && ahora - desde > 10000)) { terminar(); break; }
+        if (!mpc.ventana) continue;
+        if (!pedida) { pedida = true; poner(0); continue; }
+        if (mpc.carga != 2 && ahora - ultimoAviso > 200) { ultimoAviso = ahora; EnumDesktopWindows(escritorio, cerrarAviso, 0); }
+        if (mpc.carga == 2) malas = 0;
+        else if ((mpc.mala && ahora - desde > 500) || ahora - desde > 8000) {             // no se pudo abrir: la siguiente, y si fallan todas, se acabo
+            if (++malas >= n || (repetir == 2 && malas > 1) || !seguirCola()) { terminar(); break; }
+            continue;
+        }
+        if (mpc.fin) {
+            mpc.fin = false;
+            if (!seguirCola()) { terminar(); break; }
+            continue;
+        }
+        std::vector<Orden> ordenes;
+        {
+            std::lock_guard<std::mutex> g(m);
+            ordenes.swap(cola);
+        }
+        if (const int s = destino.exchange(-1); s >= 0) enviarMpc(mpc.ventana, w, 0xA0002000, std::to_wstring(s));
+        int nuevo = volumenPedido.exchange(-1);
+        if (nuevo >= 0) nuevo = std::clamp(nuevo, 0, 100) * 256 / 100;
+        for (Orden o : ordenes) switch (o) {
+            case PAUSA: enviarMpc(mpc.ventana, w, 0xA0000003); break;
+            case CALLAR: enviarMpc(mpc.ventana, w, 0xA0000005); break;
+            case ANTERIOR:                          // en la primera vuelve a empezar, salvo que se repita todo
+                if (va == 0 && repetir != 1) enviarMpc(mpc.ventana, w, 0xA0002000, L"0");
+                else poner((va + n - 1) % n);
+                break;
+            case SIGUIENTE: poner((va + 1) % n); break;
+            case ATRAS: enviarMpc(mpc.ventana, w, 0xA0003005, L"-10"); break;
+            case ADELANTE: enviarMpc(mpc.ventana, w, 0xA0003005, L"10"); break;
+            case SUBIR: case BAJAR: nuevo = std::clamp((nuevo >= 0 ? nuevo : std::max(0, volumen.load())) + (o == SUBIR ? 13 : -13), 0, 256); break;
+            case REPETIR: repetir = (repetir + 1) % 3; break;
+            case MEZCLAR:
+                if (n - va > 2) {
+                    const std::vector<int> antes = orden;
+                    while (orden == antes) std::shuffle(orden.begin() + va + 1, orden.end(), azar);
+                }
+                break;
+        }
+        // Windows recuerda el volumen de cada programa; al empezar se pone el que ya tenia la musica
+        if (nuevo >= 0) { volumen = nuevo; volumenDe(pi.dwProcessId, nuevo / 256.f); }
+        else if (mpc.carga == 2 && ahora - ultimoVolumen > (conVolumen ? 1000u : 150u)) {
+            ultimoVolumen = ahora;
+            const float v = volumenDe(pi.dwProcessId, !conVolumen && volumen >= 0 ? volumen / 256.f : -1.f);
+            if (v >= 0) { volumen = (int)std::lround(v * 256); conVolumen = true; }
+        }
+        if (mpc.carga == 2 && ahora - ultimo > 300) { ultimo = ahora; enviarMpc(mpc.ventana, w, 0xA0003004); }
+        std::lock_guard<std::mutex> g(m);
+        e.sono = e.sono || mpc.carga == 2;
+        e.pausa = mpc.pausa;
+        e.indice = orden[va];
+        e.puesto = va + 1;
+        e.repetir = repetir;
+        e.siguiente = repetir == 2 ? orden[va] : va + 1 < n ? orden[va + 1] : repetir == 1 ? orden[0] : -1;
+        e.segundos = (int)mpc.segundos;
+        e.duracion = mpc.duracion;
+        e.volumen = volumen < 0 ? -1 : (int)(volumen * 100 / 256. + .5);
+    }
+    if (atado) { CloseHandle((HANDLE)atado); atado = nullptr; }          // lo cierra
+    if (pi.hProcess) { WaitForSingleObject(pi.hProcess, 2000); CloseHandle(pi.hProcess); }
+    if (com) CoUninitialize();
+    if (w) DestroyWindow(w);
+    if (escritorio) CloseDesktop(escritorio);
+}
+#endif
+
 bool ReproductorMusica::abrir(const Programa& p, const std::vector<std::string>& canciones, const std::string& carpeta) {
     std::error_code ec;
     if (canciones.empty()) return false;
@@ -1078,7 +1299,26 @@ bool ReproductorMusica::abrir(const Programa& p, const std::vector<std::string>&
 #endif
         exe = programaPredeterminado(canciones[0]);
     }
-    if (exe.empty() || reconocer(exe).control != Control::VLC || !fs::is_regular_file(fs::u8path(exe), ec)) return false;
+    if (exe.empty() || !fs::is_regular_file(fs::u8path(exe), ec)) return false;
+    const Programa cual = reconocer(exe);
+#ifdef _WIN32
+    if (cual.nombre == "MPC-BE") {
+        cerrar();
+        {
+            std::lock_guard<std::mutex> g(m);
+            e = EstadoMusica{};
+            e.activa = true;
+            cola.clear();
+        }
+        salir = lanzado = fallo = false;
+        hilo = std::thread(&ReproductorMusica::seguirMpcBe, this, exe, canciones);
+        while (!lanzado) dormir(5);
+        if (!fallo) return true;
+        cerrar();
+        return false;
+    }
+#endif
+    if (cual.control != Control::VLC) return false;
     const std::string archivo = canciones.size() == 1 ? canciones[0] : escribirLista(canciones, carpeta, false);
     if (archivo.empty()) return false;
     cerrar();                                       // que no suenen dos a la vez
@@ -1090,11 +1330,8 @@ bool ReproductorMusica::abrir(const Programa& p, const std::vector<std::string>&
                                  "--http-host=127.0.0.1", "--http-port=" + std::to_string(puerto), "--http-password=" + clave}, archivo);
     if (!proceso) return false;
 #ifdef _WIN32
-    atado = CreateJobObjectW(nullptr, nullptr);
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limite = {};
-    limite.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    if (!atado || !SetInformationJobObject((HANDLE)atado, JobObjectExtendedLimitInformation, &limite, sizeof limite) ||
-        !AssignProcessToJobObject((HANDLE)atado, (HANDLE)proceso)) {
+    atado = atar((HANDLE)proceso);
+    if (!atado) {
         TerminateProcess((HANDLE)proceso, 0);       // un VLC invisible no puede quedarse suelto
         soltarProceso(proceso);
         cerrar();

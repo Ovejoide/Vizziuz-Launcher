@@ -49,6 +49,7 @@ public:
     std::vector<std::string> archivosVideo;          // videos sueltos, sin agregar su carpeta
     std::vector<std::string> archivosMusica;         // canciones sueltas
     std::vector<Grupo> videos, musica;
+    std::set<std::string> ocultas;                   // canciones quitadas que siguen en una carpeta agregada
     std::vector<ListaPropia> listas;
     std::set<std::string> favoritos;                 // ids de grupo o, en musica, tambien de cancion
     std::map<std::string, long long> vistos;         // id de archivo -> ultima vez que se abrio
@@ -70,6 +71,8 @@ public:
     void quitar(bool deMusica, int i);              // solo deja de mirarla: no borra nada
     int agregarArchivos(bool deMusica, const std::vector<std::string>& rutas);   // cuantos nuevos entraron
     void quitarArchivos(bool deMusica, const std::vector<std::string>& rutas);   // salen de la lista; el archivo queda
+    void quitarMusica(const std::vector<std::string>& rutas);     // de carpeta o sueltas; el archivo queda
+    void mostrarOcultas();                           // vuelven a salir todas las quitadas
     void favorito(const std::string& id);
     bool esFavorito(const Grupo& g) const { return favoritos.count(g.musica && g.suelto() ? g.medios[0].id() : g.id) > 0; }
     void nombrarFavoritas(const std::string& nombre);           // segun el idioma

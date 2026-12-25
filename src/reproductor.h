@@ -85,9 +85,9 @@ private:
 #endif
 };
 
-// Musica en VLC, sin ventana ni icono: el launcher muestra que suena y lo maneja. Al cerrarse el launcher, se para
+// Musica en VLC o MPC-BE, sin ventana ni icono: el launcher muestra que suena y lo maneja. Al cerrarse el launcher, se para
 struct EstadoMusica {
-    bool activa = false;              // hay un VLC del launcher con musica
+    bool activa = false;              // hay un reproductor del launcher con musica
     bool cerrado = false;             // termino la lista o se cerro
     bool sono = false;                // llego a sonar
     bool pausa = false;
@@ -105,7 +105,7 @@ public:
                  REPETIR,             // no -> todo -> la cancion
                  MEZCLAR };           // las que faltan; la que suena sigue
     ~ReproductorMusica() { cerrar(); }
-    // false si el reproductor elegido (o el predeterminado de Windows) no es VLC, o si no arranca
+    // false si el reproductor elegido (o el predeterminado de Windows) no es VLC ni MPC-BE, o si no arranca
     bool abrir(const Programa& p, const std::vector<std::string>& canciones, const std::string& carpeta);
     EstadoMusica estado();
     void mandar(Orden o);
@@ -126,9 +126,11 @@ private:
     std::atomic<unsigned long> idTeclas{0};
     bool conTeclas = false;           // lo ultimo pedido con usarTeclas
     void escucharTeclas();
-    void* atado = nullptr;            // hace que Windows cierre VLC con el launcher, aunque este falle
+    void* atado = nullptr;            // hace que Windows cierre el reproductor con el launcher, aunque este falle
     std::atomic<int> destino{-1}, volumenPedido{-1};
     std::atomic<int> repetir{0};      // tambien se conserva
     std::atomic<int> volumen{-1};     // el de VLC (256 = 100 %), para conservarlo de un album a otro
+    std::atomic<bool> lanzado{false}, fallo{false};
+    void seguirMpcBe(std::string exe, std::vector<std::string> canciones);
     void seguir(void* proceso, int puerto, std::string clave, std::vector<std::string> canciones, std::string carpeta);
 };

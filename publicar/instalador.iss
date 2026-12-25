@@ -1,4 +1,5 @@
 ﻿; Instalador de Vizziuz Launcher (Inno Setup 6).
+; El numero de version sale de version.txt: aqui no hay que cambiarlo.
 ; Lo normal es ejecutar empaquetar.bat: compila, llama a este archivo y deja el
 ; instalador en la carpeta VizziuzInstalador del proyecto.
 ; Tambien se puede abrir en Inno Setup y pulsar F9, despues de empaquetar.bat;
@@ -23,9 +24,11 @@ AppName=Vizziuz Launcher
 AppVersion={#Version}
 AppVerName=Vizziuz Launcher {#Version}
 VersionInfoVersion={#Version}
+VersionInfoProductVersion={#Version}
 VersionInfoDescription=Instalador de Vizziuz Launcher
 AppPublisher=Ovejoide
 AppPublisherURL=https://github.com/Ovejoide/Vizziuz-Launcher
+AppUpdatesURL=https://github.com/Ovejoide/Vizziuz-Launcher/releases/latest
 ; Sin administrador y en la carpeta del usuario: el launcher guarda juegos,
 ; partidas y datos junto al programa y en Archivos de programa no podria.
 PrivilegesRequired=lowest

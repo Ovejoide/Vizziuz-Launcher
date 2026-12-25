@@ -12,6 +12,14 @@ set "VERSION="
 set /p VERSION=<version.txt
 if not defined VERSION echo Falta el numero en version.txt& goto error
 
+set "SETUP=VizziuzLauncher-%VERSION%-Setup.exe"
+if defined AUTO goto abierto
+if not exist "VizziuzInstalador\%SETUP%" goto abierto
+echo Ya hay un instalador de la version %VERSION%.
+echo Si esta es una version nueva, elige N y cambia antes el numero en version.txt
+"%SystemRoot%\System32\choice.exe" /C SN /M "Reemplazarlo"
+if errorlevel 2 exit /b 1
+
 :abierto
 rem No se puede reemplazar un exe abierto
 "%SystemRoot%\System32\tasklist.exe" /FI "IMAGENAME eq VizziuzLauncher.exe" 2>nul | "%SystemRoot%\System32\find.exe" /I "VizziuzLauncher.exe" >nul
@@ -42,7 +50,6 @@ if not exist "%ISCC%" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" goto sininno
 "%ISCC%" /Qp "/DSalida=%OBRA%\instalador" publicar\instalador.iss
 if errorlevel 1 goto error
-set "SETUP=VizziuzLauncher-%VERSION%-Setup.exe"
 if not exist "VizziuzInstalador" mkdir "VizziuzInstalador"
 copy /y "%OBRA%\instalador\%SETUP%" "VizziuzInstalador\%SETUP%" >nul
 if errorlevel 1 goto error

@@ -1,8 +1,8 @@
-﻿VIZZIUZ LAUNCHER 1.2
+﻿VIZZIUZ LAUNCHER 1.2.1
 Launcher de juegos y emulador ligero para Windows 10 o superior (64 bits).
 
 EMPEZAR
-Con el instalador (VizziuzLauncher-1.2-Setup.exe) solo sigue sus pasos. Con el zip:
+Con el instalador solo sigue sus pasos. Con el zip:
 1. Descomprime toda la carpeta (no ejecutes el programa desde dentro del zip).
 2. Ejecuta descargar_nucleos.bat una vez, con internet.
 3. Abre VizziuzLauncher.exe.
@@ -53,12 +53,14 @@ VIDEOS Y MUSICA
 - F5 vuelve a revisar las carpetas. La tarjeta "Agregar carpeta", al final,
   permite agregar o quitar; quitar una carpeta no borra ningun archivo.
 
-MUSICA CON VLC
-- Elige VLC en el boton Reproductor de Musica. Suena sin abrir su ventana y se para
+MUSICA CON VLC O MPC-BE
+- Elige VLC o MPC-BE en el boton Reproductor de Musica. Suena sin abrir su ventana y se para
   al cerrar el launcher. El mini reproductor sale en todas las pestanas.
 - Espacio pausa, N siguiente, B anterior, M pantalla completa. Mientras juegas,
   sirven las teclas multimedia del teclado.
 - C reproduce el album y A lo mezcla; S mezcla toda la musica; O cambia el orden.
+- Supr quita del launcher la cancion o el album elegido; el archivo no se borra.
+  Para recuperarlo: Agregar > Volver a mostrar lo quitado.
 - F marca una cancion con estrella. G la agrega a una lista tuya, o a una nueva.
 - Los albumes sin caratula la buscan en MusicBrainz y Cover Art Archive: se envian
   el artista y el album. Se desactiva en Portada (tecla P).
@@ -109,11 +111,11 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ------------------------------------------------------------------------------
 
-VIZZIUZ LAUNCHER 1.2
+VIZZIUZ LAUNCHER 1.2.1
 Lightweight game launcher and emulator for Windows 10 or later (64-bit).
 
 GETTING STARTED
-With the installer (VizziuzLauncher-1.2-Setup.exe) just follow its steps. With the zip:
+With the installer just follow its steps. With the zip:
 1. Extract the whole folder (do not run the program from inside the zip).
 2. Run descargar_nucleos.bat once, with internet.
 3. Open VizziuzLauncher.exe and click "ES | en" for English.
@@ -163,12 +165,14 @@ VIDEOS AND MUSIC
 - F5 rescans the folders. The "Add folder" card at the end adds or removes
   them; removing a folder does not delete any file.
 
-MUSIC WITH VLC
-- Pick VLC with the Player button in Music. It plays without opening its window and
+MUSIC WITH VLC OR MPC-BE
+- Pick VLC or MPC-BE with the Player button in Music. It plays without opening its window and
   stops when you close the launcher. The mini player shows on every tab.
 - Space pause, N next, B previous, M full screen. While you play a game, the
   keyboard's media keys work.
 - C plays the album and A shuffles it; S shuffles all music; O changes the order.
+- Del removes the selected song or album from the launcher; the file is kept.
+  To get it back: Add > Show removed music again.
 - F stars a song. G adds it to one of your playlists, or to a new one.
 - Albums without a cover look for one on MusicBrainz and the Cover Art Archive: the
   artist and album names are sent. Turn it off under Cover (P key).

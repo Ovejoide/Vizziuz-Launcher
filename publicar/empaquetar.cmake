@@ -9,6 +9,13 @@ file(REMOVE_RECURSE "${TEMPORAL}")
 file(MAKE_DIRECTORY "${CARPETA}/bios" "${CARPETA}/cores" "${CARPETA}/woof" "${CARPETA}/roms/doom" "${CARPETA}/roms/arcade" "${CARPETA}/roms/mame"
      "${CARPETA}/roms/dreamcast" "${RAIZ}/dist")
 
+file(STRINGS "${RAIZ}/publicar/LEEME.txt" TITULOS REGEX "^.*VIZZIUZ LAUNCHER [0-9.]+$" ENCODING UTF-8)
+foreach(TITULO IN LISTS TITULOS)
+    if(NOT TITULO MATCHES "LAUNCHER ${VERSION}$")
+        message(WARNING "publicar/LEEME.txt dice otra version: ${TITULO}. Cambiala por ${VERSION}.")
+    endif()
+endforeach()
+
 function(copiar origen destino)
     if(NOT EXISTS "${RAIZ}/${origen}")
         message(FATAL_ERROR "Falta ${origen}. Ejecuta compilar.bat primero.")

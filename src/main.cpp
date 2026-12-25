@@ -80,7 +80,7 @@ struct App {
     // Video abierto en un reproductor y la cuenta para el siguiente capitulo
     Reproductor rep;
     std::string vGrupo, vArchivo;         // lo que se esta viendo ("" = nada)
-    ReproductorMusica rmus;               // musica en VLC
+    ReproductorMusica rmus;               // musica en VLC o MPC-BE
     std::vector<Medio> suenan;            // las canciones que se le pasaron, en orden
     int suena = -1;                       // la que suena, dentro de "suenan"
     bool enPantallaMusica = false;
@@ -602,7 +602,7 @@ struct App {
         else if (g->musica) tocarAlbum(*g);
         else reproducir(*g, 0);
     }
-    // --- Musica: se le pasa la lista al reproductor elegido. Si es VLC, ademas se maneja desde el launcher ---
+    // --- Musica: se le pasa la lista al reproductor elegido. Si es VLC o MPC-BE, ademas se maneja desde el launcher ---
     void tocar(std::vector<const Medio*> canciones, bool aleatorio, const std::string& que) {
         if (SDL_GetTicks() < noLanzarHasta || canciones.empty()) return;
         if (aleatorio) std::shuffle(canciones.begin(), canciones.end(), std::mt19937(std::random_device{}()));
@@ -610,7 +610,7 @@ struct App {
         for (const Programa& q : reproductoresMusica()) if (q.ruta == med.reproductorMusica) p = q;
         std::vector<std::string> rutas;
         for (const Medio* a : canciones) rutas.push_back(a->ruta);
-        if (rmus.abrir(p, rutas, carpetaApp + "datos")) {        // con VLC, el launcher la maneja
+        if (rmus.abrir(p, rutas, carpetaApp + "datos")) {        // con VLC o MPC-BE, el launcher la maneja
             noLanzarHasta = SDL_GetTicks() + 1200;
             suenan.clear();
             for (const Medio* a : canciones) suenan.push_back(*a);
@@ -941,7 +941,7 @@ struct App {
             med.visto(suenan[suena].id());
         }
         if (!e.cerrado) return;
-        if (!e.sono) notificar(es ? u8"VLC no pudo reproducir esa música" : "VLC could not play that music", 4000);
+        if (!e.sono) notificar(es ? u8"No se pudo reproducir esa música" : "That music could not be played", 4000);
         rmus.cerrar();
         suenan.clear();
         suena = -1;
@@ -1078,9 +1078,9 @@ struct App {
         menu.opciones = {es ? u8"Agregar carpeta…" : u8"Add folder…"};
         menu.opciones.push_back(enMusica() ? (es ? u8"Agregar canciones sueltas…" : u8"Add single songs…")
                                            : (es ? u8"Agregar videos sueltos…" : u8"Add single videos…"));
-        if (enMusica() && !med.archivosMusica.empty())
-            menu.nota = es ? u8"Canción suelta: elígela y pulsa Quitar. No se borra el archivo."
-                           : "Single song: select it and press Remove. The file is kept.";
+        if (enMusica() && !med.musica.empty())
+            menu.nota = es ? u8"Para quitar solo una canción o un álbum: elígelo y pulsa Supr. No se borra nada."
+                           : "To remove just a song or album: select it and press Delete. Nothing is deleted.";
         if (!enMusica() && !med.archivosVideo.empty())
             menu.nota = es ? u8"Video suelto: elígelo y pulsa Quitar. No se borra el archivo."
                            : "Single video: select it and press Remove. The file is kept.";
@@ -1094,6 +1094,8 @@ struct App {
             menu.opciones.push_back(i == porQuitar ? (es ? u8"Pulsa otra vez para quitar: " : "Press again to remove: ") + corto
                                                    : (es ? "Quitar: " : "Remove: ") + corto + u8"  ·  " + v[i]);
         }
+        if (enMusica() && !med.ocultas.empty())
+            menu.opciones.push_back((es ? u8"Volver a mostrar lo quitado  ·  " : u8"Show removed music again  ·  ") + contar((int)med.ocultas.size()));
         menu.opciones.push_back(es ? "Cerrar" : "Close");
         menu.fila = std::min(menu.fila, (int)menu.opciones.size() - 1);
     }
@@ -1155,10 +1157,10 @@ struct App {
     std::vector<std::string> quitables() const {
         std::vector<std::string> v;
         if (const Medio* a = medioSel()) {
-            if (a->agregado) v.push_back(a->ruta);
+            if (a->agregado || (enMusica() && !grupoSel()->lista)) v.push_back(a->ruta);      // en musica, tambien lo que viene de una carpeta
         } else if (const Grupo* g = grupoSel()) {
             for (const Medio& a : g->medios) {
-                if (!a.agregado) return {};
+                if (!a.agregado && (!g->musica || g->lista)) return {};
                 v.push_back(a.ruta);
             }
         }
@@ -1183,13 +1185,26 @@ struct App {
             porQuitarHasta = SDL_GetTicks() + 4000;
             notificar(v.size() == 1 ? std::string(es ? u8"Pulsa otra vez para quitar. El archivo no se borra."
                                                      : "Press again to remove it. The file is not deleted.")
-                                    : (es ? u8"Pulsa otra vez para quitar los " : "Press again to remove all ") +
+                                    : (es ? (enMusica() ? u8"Pulsa otra vez para quitar las " : u8"Pulsa otra vez para quitar los ") : "Press again to remove all ") +
                                           std::to_string(v.size()) + (enMusica() ? (es ? " canciones. No se borran." : " songs. Nothing is deleted.")
                                                       : (es ? " videos. No se borran." : " videos. Nothing is deleted.")), 4000);
             return false;
         }
         porQuitarMedio.clear();
-        med.quitarArchivos(enMusica(), v);
+        if (enMusica()) {
+            const std::string donde = grupoSel()->id;
+            const int puesto = grupo.empty() ? sel : 0;
+            med.quitarMusica(v);
+            quedarse(donde);
+            if (grupo.empty() && !buscandoMusica()) {              // si el album ya no esta, el de al lado
+                bool sigue = false;
+                for (int i : lista) sigue = sigue || grupos()[i].id == donde;
+                if (!sigue) pos = (float)(sel = std::clamp(puesto, 0, std::max(0, (int)lista.size() - 1)));
+            }
+            notificar(es ? "Quitado del launcher. El archivo sigue en tu PC." : "Removed from the launcher. The file is still on your PC.", 3000);
+            return true;
+        }
+        med.quitarArchivos(false, v);
         reescanear();
         if (sel >= (int)lista.size() && !lista.empty()) pos = (float)(sel = (int)lista.size() - 1);   // no en "Agregar"
         notificar(es ? "Quitado del launcher" : "Removed from the launcher", 2500);
@@ -1511,6 +1526,11 @@ struct App {
             const int antes = 2;                              // opciones de agregar, arriba
             if (i == 0) elegirNueva();
             else if (i < antes) elegirArchivos();
+            else if (i == antes + cuantas && enMusica() && !med.ocultas.empty()) {
+                med.mostrarOcultas();
+                reescanear();
+                cerrarMenu();
+            }
             else if (i >= antes + cuantas) cerrarMenu();
             else if (porQuitar != i - antes) { porQuitar = i - antes; opcionesCarpetas(); }
             else {
@@ -3011,7 +3031,7 @@ struct App {
     void estado() {
         std::string s;
         const bool nueva = act.estado() == Actualizador::HAY_NUEVA;
-        if (nueva) {                              // en otra linea, para no tapar los avisos de siempre
+        if (nueva && suenan.empty()) {            // en otra linea, para no tapar los avisos; con musica, ahi va el mini reproductor
             const std::string aviso = (es ? u8"Hay una versión nueva (" : "New version available (") + act.version() +
                                       (es ? u8"). Haz clic aquí." : "). Click here.");
             d.texto(aviso, 36, 118, 12, {255, 215, 120, 255}, true);
@@ -3468,7 +3488,9 @@ struct App {
                 }
                 if (grupo.empty()) a.push_back({"R", es ? "Reproductor" : "Player"});
                 a.push_back({conTemporadas() || conFila ? "Q E" : u8"↑↓ Q E", es ? u8"Pestaña" : "Tab"});
-                a.push_back({"/", es ? "Buscar" : "Search"}); a.push_back({"P", portadas}); a.push_back({"F5", t().actualizar});
+                a.push_back({"/", es ? "Buscar" : "Search"}); if (enMusica() && !quitables().empty()) a.push_back({es ? "Supr" : "Del", es ? "Quitar" : "Remove"});
+                else a.push_back({"P", portadas});
+                a.push_back({"F5", t().actualizar});
                 if (!enMusica()) a.push_back({"F2", t().claves});
                 if (!grupo.empty()) a.push_back({es ? "Retroceso" : "Backspace", es ? "Volver" : "Back"});
             }

@@ -336,7 +336,7 @@ void anotarArchivo(const fs::path& archivo, const fs::path& base, bool musica, s
     salida.push_back(h);
 }
 
-void recorrer(const std::string& raiz, bool musica, std::vector<Hallado>& salida) {
+void recorrer(const std::string& raiz, bool musica, const std::set<std::string>& ocultas, std::vector<Hallado>& salida) {
     std::error_code ec;
     const fs::path base = ruta(raiz);
     for (fs::recursive_directory_iterator it(base, fs::directory_options::skip_permission_denied, ec), fin;
@@ -346,6 +346,7 @@ void recorrer(const std::string& raiz, bool musica, std::vector<Hallado>& salida
         std::error_code e2;
         const std::string ext = minus(utf8(it->path().extension()));
         if (!contiene(musica ? AUDIO : VIDEO, ext) || !it->is_regular_file(e2)) continue;
+        if (!ocultas.empty() && ocultas.count(minus(utf8(it->path())))) continue;
         anotarArchivo(it->path(), base, musica, salida);
     }
 }
@@ -446,9 +447,10 @@ void resumir(Grupo& g, const std::vector<const Hallado*>& canciones) {
     g.anio = anios.empty() ? 0 : mayor(anios);
 }
 
-std::vector<Grupo> agrupar(const std::vector<std::string>& raices, const std::vector<std::string>& sueltos, bool musica) {
+std::vector<Grupo> agrupar(const std::vector<std::string>& raices, const std::vector<std::string>& sueltos, bool musica,
+                           const std::set<std::string>& ocultas = {}) {
     std::vector<Hallado> hallados;
-    for (const std::string& r : raices) recorrer(r, musica, hallados);
+    for (const std::string& r : raices) recorrer(r, musica, ocultas, hallados);
     std::set<std::string> ya;
     for (const Hallado& h : hallados) ya.insert(minus(h.medio.ruta));
     for (const std::string& r : sueltos) {
@@ -574,6 +576,7 @@ void Medios::iniciar(const std::string& carpetaDatos) {
         if (tipo == "reproductor-musica") { reproductorMusica = r; continue; }
         if (tipo == "programa-musica") { propiosMusica.push_back(r); continue; }
         if (tipo == "archivo") { archivosVideo.push_back(r); continue; }
+        if (tipo == "oculta") { ocultas.insert(r); continue; }
         if (tipo == "cancion") { archivosMusica.push_back(r); continue; }
         if (tipo == "video") carpetasVideo.push_back(r);
         else if (tipo == "musica") carpetasMusica.push_back(r);
@@ -586,6 +589,7 @@ void Medios::guardar() const {
     for (const std::string& r : carpetasMusica) f << "musica\t" << r << "\n";
     for (const std::string& r : archivosVideo) f << "archivo\t" << r << "\n";
     for (const std::string& r : archivosMusica) f << "cancion\t" << r << "\n";
+    for (const std::string& r : ocultas) f << "oculta\t" << r << "\n";
     for (const std::string& id : favoritos) f << "fav\t" << id << "\n";
     for (const ListaPropia& l : listas) {
         f << "lista\t" << l.id << "\t" << l.nombre << "\n";
@@ -820,16 +824,69 @@ void Medios::visto(const std::string& id) {
 
 void Medios::escanear() {
     videos = agrupar(carpetasVideo, archivosVideo, false);
-    musica = agrupar(carpetasMusica, archivosMusica, true);
+    musica = agrupar(carpetasMusica, archivosMusica, true, ocultas);
     escaneado = true;
     armarListas();
+}
+
+namespace {
+// Si el archivo (ya en minusculas) esta dentro de esa carpeta
+bool dentroDe(const std::string& archivo, const std::string& carpeta) {
+    std::string c = minus(utf8(ruta(carpeta).make_preferred())), a = minus(utf8(ruta(archivo).make_preferred()));
+    if (!c.empty() && c.back() != (char)fs::path::preferred_separator) c += (char)fs::path::preferred_separator;
+    return a.compare(0, c.size(), c) == 0;
+}
+void olvidarDentro(std::set<std::string>& ocultas, const std::string& carpeta) {
+    for (auto it = ocultas.begin(); it != ocultas.end();) it = dentroDe(*it, carpeta) ? ocultas.erase(it) : std::next(it);
+}
+}  // namespace
+
+// Se quita de lo que hay en memoria, sin volver a leer todas las carpetas
+void Medios::quitarMusica(const std::vector<std::string>& rutas) {
+    std::set<std::string> fuera;
+    for (const std::string& r : rutas) {
+        const std::string clave = minus(r);
+        fuera.insert(clave);
+        for (const std::string& c : carpetasMusica) if (dentroDe(clave, c)) { ocultas.insert(clave); break; }
+    }
+    archivosMusica.erase(std::remove_if(archivosMusica.begin(), archivosMusica.end(),
+                                        [&](const std::string& a) { return fuera.count(minus(a)) > 0; }), archivosMusica.end());
+    for (Grupo& g : musica) {
+        if (g.lista) continue;
+        const bool antes = g.suelto();
+        g.medios.erase(std::remove_if(g.medios.begin(), g.medios.end(), [&](const Medio& a) { return fuera.count(minus(a.ruta)) > 0; }), g.medios.end());
+        if (!antes && g.suelto()) g.nombre = g.medios[0].nombre;       // quedo una sola: se llama como ella
+    }
+    musica.erase(std::remove_if(musica.begin(), musica.end(), [](const Grupo& g) { return !g.lista && g.medios.empty(); }), musica.end());
+    // Una carpeta de la que ya no se ve nada tambien sobra. Agregarla otra vez la trae completa
+    for (auto c = carpetasMusica.begin(); c != carpetasMusica.end();) {
+        bool queda = false, quitada = false;
+        for (const std::string& o : ocultas) quitada = quitada || dentroDe(o, *c);
+        for (const Grupo& g : musica) for (const Medio& a : g.medios) queda = queda || (!g.lista && dentroDe(a.ruta, *c));
+        if (queda || !quitada) { ++c; continue; }
+        olvidarDentro(ocultas, *c);
+        c = carpetasMusica.erase(c);
+    }
+    guardar();
+    armarListas();
+}
+
+void Medios::mostrarOcultas() {
+    ocultas.clear();
+    guardar();
 }
 
 bool Medios::agregar(bool deMusica, const std::string& carpeta) {
     std::error_code ec;
     if (carpeta.empty() || !fs::is_directory(ruta(carpeta), ec)) return false;
     std::vector<std::string>& v = deMusica ? carpetasMusica : carpetasVideo;
-    if (std::find(v.begin(), v.end(), carpeta) != v.end()) return false;
+    const size_t habia = ocultas.size();
+    if (deMusica) olvidarDentro(ocultas, carpeta);             // elegirla otra vez trae lo que se habia quitado
+    if (std::find(v.begin(), v.end(), carpeta) != v.end()) {
+        if (ocultas.size() == habia) return false;
+        guardar();
+        return true;
+    }
     v.push_back(carpeta);
     guardar();
     return true;
@@ -838,6 +895,7 @@ bool Medios::agregar(bool deMusica, const std::string& carpeta) {
 void Medios::quitar(bool deMusica, int i) {
     std::vector<std::string>& v = deMusica ? carpetasMusica : carpetasVideo;
     if (i < 0 || i >= (int)v.size()) return;
+    if (deMusica) olvidarDentro(ocultas, v[i]);
     v.erase(v.begin() + i);
     guardar();
 }
@@ -851,6 +909,7 @@ int Medios::agregarArchivos(bool deMusica, const std::vector<std::string>& rutas
     for (const std::string& r : rutas) {
         std::error_code ec;
         if (!(deMusica ? esAudio(r) : esVideo(r)) || !fs::is_regular_file(ruta(r), ec) || !ya.insert(minus(r)).second) continue;
+        if (deMusica) ocultas.erase(minus(r));
         v.push_back(r);
         ++n;
     }
