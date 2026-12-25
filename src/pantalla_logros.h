@@ -166,7 +166,7 @@ private:
         const float y0 = H / 2 - (FILAS * alto) / 2 + 14;
         int hechos, total, ph, pt;
         logros->resumen(hechos, total, ph, pt);
-        centrado(d, cortar(d, logros->titulo(), w, 26, true), W / 2, y0 - 82, 26, blanco, true);
+        d.corrido(logros->titulo(), x, y0 - 82, w, 26, blanco, true, true, true);
         centrado(d, std::to_string(hechos) + (es ? " de " : " of ") + std::to_string(total) + (es ? " logros  ·  " : " achievements  ·  ") +
                         std::to_string(ph) + "/" + std::to_string(pt) + (es ? " puntos" : " points"), W / 2, y0 - 46, 14, gris);
         for (int f = 0; f < FILAS && desde + f < (int)datos.size(); ++f) {
@@ -178,8 +178,8 @@ private:
             if (!l.compatible) dcha = es ? "No compatible" : "Unsupported";
             else if (!l.hecho && !l.progreso.empty()) dcha = l.progreso + "  ·  " + dcha;
             d.texto(dcha, x + w - 18 - d.medir(dcha, 13, false), y + 9, 13, gris);
-            d.texto(cortar(d, l.titulo, w - 250, 16, true), x + 44, y + 7, 16, l.hecho ? blanco : SDL_Color{255, 255, 255, 190}, true);
-            d.texto(cortar(d, l.descripcion, w - 66, 13), x + 44, y + 31, 13, gris);
+            d.corrido(l.titulo, x + 44, y + 7, w - 250, 16, l.hecho ? blanco : SDL_Color{255, 255, 255, 190}, true);
+            d.corrido(l.descripcion, x + 44, y + 31, w - 66, 13, gris);
         }
         const std::string pie = (datos.size() > FILAS ? std::to_string(desde + 1) + "-" +
                                  std::to_string(std::min((int)datos.size(), desde + FILAS)) + (es ? " de " : " of ") +

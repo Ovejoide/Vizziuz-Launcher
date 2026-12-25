@@ -5,7 +5,7 @@ The MIT license in LICENCIA.txt covers only the Vizziuz Launcher code.
 
 1. Incluido dentro del programa / Built into the program
 --------------------------------------------------------
-SDL2 (zlib license), Copyright (C) 1997-2026 Sam Lantinga
+SDL2 and SDL3 (zlib license), Copyright (C) 1997-2026 Sam Lantinga
   https://github.com/libsdl-org/SDL
 stb_truetype, stb_image, stb_image_write (public domain or MIT), Sean Barrett
   https://github.com/nothings/stb
@@ -17,7 +17,7 @@ rcheevos (MIT license), Copyright (c) 2018 RetroAchievements.org
 GCC and MinGW-w64 runtime libraries (GCC Runtime Library Exception and
   permissive licenses)  https://www.mingw-w64.org
 
-zlib license (SDL2 and SDL_GameControllerDB):
+zlib license (SDL2, SDL3 and SDL_GameControllerDB):
   This software is provided 'as-is', without any express or implied warranty.
   In no event will the authors be held liable for any damages arising from the
   use of this software. Permission is granted to anyone to use this software
@@ -73,6 +73,9 @@ Woof! is a separate program, not included.
 -----------------------
 Portadas / Covers: SteamGridDB (https://www.steamgriddb.com)
 Datos de juegos / Game data: RAWG (https://rawg.io)
+Videos: TMDB (https://www.themoviedb.org)
+Musica / Music: MusicBrainz (https://musicbrainz.org), Cover Art Archive
+  (https://coverartarchive.org)
 Logros / Achievements: RetroAchievements (https://retroachievements.org)
 Cada persona usa su propia clave o cuenta. / Each user needs their own key or account.
 

@@ -27,7 +27,7 @@ inline const Consola* consola(const std::string& sistema) {
     return nullptr;
 }
 
-static const char* const SISTEMAS[] = {"all","fav","rec","col","NES","SNES","GB","GBC","GBA","DS","N64","PS1","MD","SMS","GG","PCE","Arcade","MAME","DC","DOOM","PC"};
+static const char* const SISTEMAS[] = {"all","fav","rec","col","vid","mus","NES","SNES","GB","GBC","GBA","DS","N64","PS1","MD","SMS","GG","PCE","Arcade","MAME","DC","DOOM","PC"};
 static const int N_SISTEMAS = (int)(sizeof(SISTEMAS) / sizeof(SISTEMAS[0]));
 
 struct Textos {

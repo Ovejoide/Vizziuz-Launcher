@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(SDL2 REQUIRED)
 
-add_executable(VizziuzLauncher WIN32 src/main.cpp src/dibujo.cpp src/biblioteca.cpp src/internet.cpp src/emulador.cpp src/video_gl.cpp src/logros.cpp)
+add_executable(VizziuzLauncher WIN32 src/main.cpp src/dibujo.cpp src/biblioteca.cpp src/internet.cpp src/medios.cpp src/reproductor.cpp src/emulador.cpp src/video_gl.cpp src/logros.cpp src/saltar.cpp)
 target_include_directories(VizziuzLauncher PRIVATE "${CMAKE_SOURCE_DIR}/terceros")
 target_compile_definitions(VizziuzLauncher PRIVATE VZ_VERSION="${VZ_VERSION}")
 set_target_properties(VizziuzLauncher PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/app")
@@ -41,7 +41,7 @@ file(COPY "${CMAKE_SOURCE_DIR}/terceros/arcade_nombres.txt" DESTINATION "${CMAKE
 
 # En Windows se enlaza todo dentro del exe (portable, sin DLL sueltas)
 if(WIN32 AND TARGET SDL2::SDL2-static)
-    target_link_libraries(VizziuzLauncher PRIVATE SDL2::SDL2-static winhttp)
+    target_link_libraries(VizziuzLauncher PRIVATE SDL2::SDL2-static winhttp ws2_32 ole32 shell32 shlwapi gdi32 uuid mfuuid)
     target_link_options(VizziuzLauncher PRIVATE -static -s)   # -s: sin simbolos, exe mas pequeno
 else()
     target_link_libraries(VizziuzLauncher PRIVATE SDL2::SDL2)

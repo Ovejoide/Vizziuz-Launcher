@@ -1,7 +1,8 @@
-﻿VIZZIUZ LAUNCHER 1.1
+﻿VIZZIUZ LAUNCHER 1.2
 Launcher de juegos y emulador ligero para Windows 10 o superior (64 bits).
 
 EMPEZAR
+Con el instalador (VizziuzLauncher-1.2-Setup.exe) solo sigue sus pasos. Con el zip:
 1. Descomprime toda la carpeta (no ejecutes el programa desde dentro del zip).
 2. Ejecuta descargar_nucleos.bat una vez, con internet.
 3. Abre VizziuzLauncher.exe.
@@ -30,6 +31,47 @@ JUEGOS
   Dentro del juego mandan los controles y menus de Woof!.
 No se incluyen juegos ni BIOS. Usa solo copias de lo que te pertenece.
 
+VIDEOS Y MUSICA
+- En las pestanas Videos o Musica pulsa "Agregar" para elegir carpetas o archivos
+  sueltos, o arrastralos a la ventana. Con el boton Reproductor eliges con que se
+  abren; con VLC (gratis, videolan.org) funcionan todas las opciones.
+- Cada carpeta es una coleccion y "Temporada 1", "Temporada 2"... son temporadas.
+- Los capitulos sueltos se juntan si repiten nombre y llevan numero:
+  "Dark - 01", "Dark - 02", "Dark Cap 3" o "Dark 04".
+- Musica: se agrupa por el album guardado en cada cancion (MP3, FLAC, OGG, Opus
+  y M4A). Si no lo tiene, por carpeta o por "Album - 01 - Titulo".
+  Ejemplo: Videos\Dark\Temporada 1\Dark S01E01.mkv
+- Tambien sirve el nombre del archivo: "Dark - [cap001]" o "Dark - [T02 cap005]".
+  Sirven S01E05 y 1x05; dentro de una carpeta, "cap 3" o "03 - titulo".
+- Peliculas: pon el ano entre parentesis, por ejemplo "Matrix (1999).mkv".
+- Portada y sinopsis propias: deja poster.jpg y descripcion.txt en la carpeta.
+  Para un solo archivo, usa su mismo nombre (.jpg o .txt).
+- Datos de series y peliculas (opcional): crea tu clave en themoviedb.org,
+  pulsa F2, pegala despues de tmdb= , guarda y pulsa F5. Sin clave, o si no se
+  encuentra, se usa la miniatura de Windows y el nombre del archivo.
+- F: favorito. Los favoritos salen primero en su pestana.
+- F5 vuelve a revisar las carpetas. La tarjeta "Agregar carpeta", al final,
+  permite agregar o quitar; quitar una carpeta no borra ningun archivo.
+
+MUSICA CON VLC
+- Elige VLC en el boton Reproductor de Musica. Suena sin abrir su ventana y se para
+  al cerrar el launcher. El mini reproductor sale en todas las pestanas.
+- Espacio pausa, N siguiente, B anterior, M pantalla completa. Mientras juegas,
+  sirven las teclas multimedia del teclado.
+- C reproduce el album y A lo mezcla; S mezcla toda la musica; O cambia el orden.
+- F marca una cancion con estrella. G la agrega a una lista tuya, o a una nueva.
+- Los albumes sin caratula la buscan en MusicBrainz y Cover Art Archive: se envian
+  el artista y el album. Se desactiva en Portada (tecla P).
+
+CON MANDO
+- Al buscar o poner un nombre sale un teclado en pantalla. LT / L2 busca; en
+  Musica, X / Cuadrado abre Opciones (listas, orden, buscar...).
+
+EDITAR PORTADAS (juegos, series y peliculas)
+- Boton Portada (tecla P, o RT / R2 en el mando) sobre el elemento elegido.
+- Puedes elegir una imagen tuya (o arrastrarla a la ventana), buscar otra en
+  internet, buscar con otro nombre si se equivoco, o volver a la automatica.
+
 CONTROLES
 - F3 o el boton Controles: cambiar teclado y mando de cada consola.
 - C (Start en el mando): anadir el juego elegido a colecciones.
@@ -56,19 +98,22 @@ ACTUALIZACIONES
 - Al abrirse, el launcher consulta GitHub para ver si hay una version nueva.
   Solo avisa: no descarga ni instala nada por su cuenta.
 - Boton i (tecla I o F1, L3 en el mando): version, enlaces y busqueda manual.
-- Para actualizar: cierra el launcher, baja el zip nuevo y descomprimelo encima
-  de la carpeta anterior. Tus juegos, partidas y datos se conservan.
+- Para actualizar: cierra el launcher y ejecuta el instalador nuevo, o baja el zip
+  y descomprimelo encima de la carpeta anterior. Tus juegos, partidas y datos se conservan.
 
 PORTADAS Y DESCRIPCIONES (opcional)
-Pulsa F2 y pega tus propias claves de SteamGridDB y RAWG. Guarda el archivo y
-pulsa F5. No compartas tu archivo datos\claves.txt.
+Pulsa F2 y pega tus propias claves de SteamGridDB y RAWG (juegos) y de TMDB
+(series y peliculas). Guarda el archivo y pulsa F5. No compartas tu archivo
+datos\claves.txt.
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ------------------------------------------------------------------------------
 
-VIZZIUZ LAUNCHER 1.1
+VIZZIUZ LAUNCHER 1.2
 Lightweight game launcher and emulator for Windows 10 or later (64-bit).
 
 GETTING STARTED
+With the installer (VizziuzLauncher-1.2-Setup.exe) just follow its steps. With the zip:
 1. Extract the whole folder (do not run the program from inside the zip).
 2. Run descargar_nucleos.bat once, with internet.
 3. Open VizziuzLauncher.exe and click "ES | en" for English.
@@ -96,6 +141,47 @@ GAMES
   press F5. In game, Woof!'s own controls and menus apply.
 No games or BIOS files are included. Use only copies of what you own.
 
+VIDEOS AND MUSIC
+- In the Videos or Music tabs press "Add" to pick folders or single files, or
+  drag them onto the window. The Player button chooses what opens them; with VLC
+  (free, videolan.org) every option works.
+- Each folder is a collection, and "Season 1", "Season 2"... are seasons.
+- Loose episodes are joined when they share a name and have a number:
+  "Dark - 01", "Dark - 02", "Dark Ep 3" or "Dark 04".
+- Music is grouped by the album stored in each song (MP3, FLAC, OGG, Opus and
+  M4A). Without it, by folder or by "Album - 01 - Title".
+  Example: Videos\Dark\Season 1\Dark S01E01.mkv
+- The file name also works: "Dark - [cap001]" or "Dark - [T02 cap005]".
+  S01E05 and 1x05 work too; inside a folder, "cap 3" or "03 - title".
+- Movies: put the year in parentheses, for example "Matrix (1999).mkv".
+- Your own cover and synopsis: put poster.jpg and description.txt in the folder.
+  For a single file, use the same name (.jpg or .txt).
+- Series and movie data (optional): create your key at themoviedb.org, press F2,
+  paste it after tmdb= , save and press F5. Without a key, or when nothing is
+  found, the Windows thumbnail and the file name are used.
+- F: favorite. Favorites are listed first in their tab.
+- F5 rescans the folders. The "Add folder" card at the end adds or removes
+  them; removing a folder does not delete any file.
+
+MUSIC WITH VLC
+- Pick VLC with the Player button in Music. It plays without opening its window and
+  stops when you close the launcher. The mini player shows on every tab.
+- Space pause, N next, B previous, M full screen. While you play a game, the
+  keyboard's media keys work.
+- C plays the album and A shuffles it; S shuffles all music; O changes the order.
+- F stars a song. G adds it to one of your playlists, or to a new one.
+- Albums without a cover look for one on MusicBrainz and the Cover Art Archive: the
+  artist and album names are sent. Turn it off under Cover (P key).
+
+WITH A CONTROLLER
+- An on-screen keyboard shows up to search or type a name. LT / L2 searches; in
+  Music, X / Square opens Options (playlists, sorting, search...).
+
+EDITING COVERS (games, series and movies)
+- Cover button (P key, or RT / R2 on the controller) on the selected item.
+- Pick your own image (or drag it onto the window), search another one online,
+  search under another name if it matched wrong, or go back to automatic.
+
 CONTROLS
 - F3 or the Controls button: remap keyboard and controller per console.
 - C (Start on the controller): add the selected game to collections.
@@ -122,9 +208,10 @@ UPDATES
 - On start, the launcher asks GitHub whether there is a new version. It only
   tells you: nothing is downloaded or installed by itself.
 - The i button (I or F1 key, L3 on the controller): version, links and manual check.
-- To update: close the launcher, download the new zip and extract it over the
-  old folder. Your games, saves and data are kept.
+- To update: close the launcher and run the new installer, or download the zip and
+  extract it over the old folder. Your games, saves and data are kept.
 
 COVERS AND DESCRIPTIONS (optional)
-Press F2 and paste your own SteamGridDB and RAWG keys, save, and press F5.
-Do not share your datos\claves.txt file.
+Press F2 and paste your own SteamGridDB and RAWG keys (games) and TMDB key
+(series and movies), save, and press F5. Do not share your datos\claves.txt file.
+This product uses the TMDB API but is not endorsed or certified by TMDB.

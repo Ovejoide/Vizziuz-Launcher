@@ -35,6 +35,7 @@ public:
     void texto(const char* t) {
         if (nombrando && nombre.size() + SDL_strlen(t) <= 40) nombre += t;
     }
+    bool sinNombre() const { return nombre.empty(); }
     void borrarLetra() {
         while (!nombre.empty()) {
             const unsigned char c = nombre.back();
@@ -122,7 +123,7 @@ public:
         primera = std::clamp(primera, std::max(0, fila - visibles + 1), std::min(fila, n - visibles));
         const float y0 = H / 2 - visibles * 25 + 20;
         centrado(es ? "Colecciones" : "Collections", y0 - 78, 28, blanco, true);
-        if (g) centrado(g->nombre.size() > 60 ? g->nombre.substr(0, g->nombre.find_last_of(' ', 60)) + "..." : g->nombre, y0 - 38, 15, tenue, false);
+        if (g) d.corrido(g->nombre, x, y0 - 38, ancho, 15, tenue, false, true, true);
         for (int k = 0; k < visibles; ++k) {
             const int i = primera + k;
             const float y = y0 + k * 50.f;

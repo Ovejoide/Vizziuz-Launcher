@@ -33,7 +33,7 @@ public:
             d.texto(s, (W - d.medir(s, tam, bold)) / 2, y, tam, c, bold);
         };
         const std::vector<int> v = botones();
-        float y = (H - (176 + v.size() * 52.f)) / 2;
+        float y = (H - (232 + v.size() * 52.f)) / 2;
         centrado("Vizziuz Launcher", y, 32, blanco, true);
         centrado(std::string(es ? u8"Versión " : "Version ") + VZ_VERSION + (es ? u8"  ·  creado por Ovejoide" : u8"  ·  made by Ovejoide"),
                  y + 48, 15, gris, false);
@@ -70,6 +70,12 @@ public:
             yb += 52;
         }
         centrado(ayuda, yb + 10, 13, {255, 255, 255, 140}, false);
+        // TMDB pide este aviso a quien usa sus datos
+        centrado(es ? u8"Videos: datos e imágenes de TMDB (themoviedb.org)." : "Videos: data and images from TMDB (themoviedb.org).",
+                 yb + 40, 12, gris, false);
+        centrado("This product uses the TMDB API but is not endorsed or certified by TMDB.", yb + 58, 11, {255, 255, 255, 120}, false);
+        centrado(es ? u8"Música: carátulas de MusicBrainz y Cover Art Archive." : "Music: covers from MusicBrainz and the Cover Art Archive.",
+                 yb + 76, 12, gris, false);
     }
 
 private:

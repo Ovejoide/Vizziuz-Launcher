@@ -1,6 +1,12 @@
 ﻿; Instalador de Vizziuz Launcher (Inno Setup 6).
-; 1) Ejecuta empaquetar.bat   2) Abre este archivo en Inno Setup y pulsa F9
-; El instalador sale en %USERPROFILE%\VizziuzInstalador (fuera de OneDrive).
+; Lo normal es ejecutar empaquetar.bat: compila, llama a este archivo y deja el
+; instalador en la carpeta VizziuzInstalador del proyecto.
+; Tambien se puede abrir en Inno Setup y pulsar F9, despues de empaquetar.bat;
+; asi sale en %USERPROFILE%\VizziuzInstalador (fuera de OneDrive).
+
+#ifndef Salida
+  #define Salida GetEnv("USERPROFILE") + "\VizziuzInstalador"
+#endif
 
 #define Origen GetEnv("LOCALAPPDATA") + "\VizziuzBuild\paquete\VizziuzLauncher"
 #if !FileExists(Origen + "\VizziuzLauncher.exe")
@@ -15,6 +21,9 @@
 AppId={{7C1E5B2A-9D43-4F6E-A8B1-3E2D90C4F517}
 AppName=Vizziuz Launcher
 AppVersion={#Version}
+AppVerName=Vizziuz Launcher {#Version}
+VersionInfoVersion={#Version}
+VersionInfoDescription=Instalador de Vizziuz Launcher
 AppPublisher=Ovejoide
 AppPublisherURL=https://github.com/Ovejoide/Vizziuz-Launcher
 ; Sin administrador y en la carpeta del usuario: el launcher guarda juegos,
@@ -29,11 +38,14 @@ ArchitecturesAllowed=x64compatible
 #endif
 SetupIconFile={#SourcePath}..\logo\Vizziuz_Launcher_Logo.ico
 UninstallDisplayIcon={app}\VizziuzLauncher.exe
-OutputDir={#GetEnv("USERPROFILE")}\VizziuzInstalador
+OutputDir={#Salida}
 OutputBaseFilename=VizziuzLauncher-{#Version}-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Al actualizar, pide cerrar el launcher si esta abierto. Juegos, partidas y datos no se tocan.
+CloseApplications=yes
+RestartApplications=no
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"

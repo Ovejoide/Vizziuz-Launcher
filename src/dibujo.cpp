@@ -144,6 +144,45 @@ bool Dibujo::iniciar(SDL_Renderer* render) {
             }
         astro[llena] = subir(r, e, N, N);
     }
+    // Iconos de reproduccion, en un cuadro de 0 a 1
+    const int M = 64;
+    for (int cual = 0; cual < N_ICONOS; ++cual) {
+        std::vector<Uint8> e(M * M * 4, 255);
+        auto dentro = [cual](float px, float py) {
+            if (cual == ANTERIOR) px = 1 - px;         // el de siguiente, al reves
+            auto punta = [&](float x0, float x1) { return px >= x0 && px <= x1 && std::fabs(py - .5f) <= .42f * (x1 - px) / (x1 - x0); };
+            auto trazo = [&](float ax, float ay, float bx, float by) {
+                const float dx = bx - ax, dy = by - ay, t = std::clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0.f, 1.f);
+                return std::hypot(px - ax - t * dx, py - ay - t * dy) <= .05f;
+            };
+            auto flecha = [&](float qx, float qy, float cy) { return qx >= .7f && qx <= .95f && std::fabs(qy - cy) <= .17f * (.95f - qx) / .25f; };
+            if (cual == MEZCLAR)
+                return trazo(.07f, .73f, .27f, .73f) || trazo(.27f, .73f, .58f, .27f) || trazo(.58f, .27f, .74f, .27f) || flecha(px, py, .27f) ||
+                       trazo(.07f, .27f, .27f, .27f) || trazo(.27f, .27f, .58f, .73f) || trazo(.58f, .73f, .74f, .73f) || flecha(px, py, .73f);
+            if (cual == REPETIR) {
+                if (trazo(.1f, .5f, .1f, .27f) || trazo(.1f, .27f, .74f, .27f) || flecha(px, py, .27f)) return true;
+                px = 1 - px; py = 1 - py;                  // la otra mitad es la misma, girada
+                return trazo(.1f, .5f, .1f, .27f) || trazo(.1f, .27f, .74f, .27f) || flecha(px, py, .27f);
+            }
+            if (cual == VOLUMEN) {
+                const float radio = std::hypot(px - .45f, py - .5f), dy = std::fabs(py - .5f);
+                return (px >= .06f && px <= .26f && dy <= .14f) || (px > .26f && px <= .5f && dy <= .14f + .24f * (px - .26f) / .24f) ||
+                       (px > .5f && dy <= (px - .45f) * 1.1f && ((radio >= .2f && radio <= .28f) || (radio >= .38f && radio <= .46f)));
+            }
+            if (cual == BAJAR) return trazo(.2f, .36f, .5f, .66f) || trazo(.5f, .66f, .8f, .36f);
+            if (cual == PARAR) return std::fabs(px - .5f) <= .32f && std::fabs(py - .5f) <= .32f;
+            if (cual == PAUSA) return std::fabs(py - .5f) <= .4f && ((px >= .16f && px <= .4f) || (px >= .6f && px <= .84f));
+            if (cual == SEGUIR) return punta(.18f, .94f);
+            return punta(.1f, .74f) || (std::fabs(py - .5f) <= .4f && px >= .74f && px <= .9f);
+        };
+        for (int y = 0; y < M; ++y)
+            for (int x = 0; x < M; ++x) {
+                int n = 0;
+                for (int k = 0; k < 16; ++k) n += dentro((x + (k % 4 + .5f) / 4) / M, (y + (k / 4 + .5f) / 4) / M);
+                e[(y * M + x) * 4 + 3] = (Uint8)(n * 255 / 16);
+            }
+        iconos[cual] = subir(r, e, M, M);
+    }
     halo = subir(r, s, N, N);
     mancha = subir(r, m, N, N);
     return halo && mancha;
@@ -161,6 +200,11 @@ void Dibujo::liberar() {
     for (auto& t : portadas) SDL_DestroyTexture(t.second);
     for (auto& t : formas) SDL_DestroyTexture(t.second);
     textosCache.clear(); portadas.clear(); formas.clear();
+}
+
+void Dibujo::olvidarPortadas() {
+    for (auto& t : portadas) SDL_DestroyTexture(t.second);
+    portadas.clear();
 }
 
 float Dibujo::medir(const std::string& t, float tam, bool bold, float espaciado) const {
@@ -190,8 +234,93 @@ void Dibujo::texto(const std::string& t, float x, float y, float tam, SDL_Color 
     const Texto& tx = it->second;
     SDL_SetTextureColorMod(tx.tex, c.r, c.g, c.b);
     SDL_SetTextureAlphaMod(tx.tex, c.a);
+    if (fino) {      // sin redondear: al desplazarse no avanza a saltos
+        const SDL_FRect d = {x * escala - 1, y * escala, (float)tx.w, (float)tx.h};
+        SDL_RenderCopyF(r, tx.tex, nullptr, &d);
+        return;
+    }
     SDL_Rect d = {(int)std::lround(x * escala) - 1, (int)std::lround(y * escala), tx.w, tx.h};
     SDL_RenderCopy(r, tx.tex, nullptr, &d);
+}
+
+void Dibujo::nuevoCuadro() {
+    for (auto it = marchas.begin(); it != marchas.end();) {
+        if (!it->second.visto) it = marchas.erase(it);      // salio de pantalla: la proxima vez empieza de cero
+        else { it->second.visto = false; ++it; }
+    }
+    cambio = 0;
+}
+
+Uint32 Dibujo::marcha(const std::string& clave) {
+    const Uint32 ahora = SDL_GetTicks();
+    Marcha& m = marchas.emplace(clave, Marcha{ahora, true}).first->second;
+    m.visto = true;
+    return ahora - m.inicio;
+}
+
+std::string Dibujo::recortado(std::string t, float ancho, float tam, bool bold) const {
+    if (medir(t, tam, bold) <= ancho) return t;
+    while (!t.empty() && medir(t + "...", tam, bold) > ancho) {
+        while (!t.empty() && ((unsigned char)t.back() & 0xC0) == 0x80) t.pop_back();
+        if (!t.empty()) t.pop_back();
+    }
+    return t + "...";
+}
+
+void Dibujo::corrido(const std::string& t, float x, float y, float ancho, float tam, SDL_Color c,
+                     bool bold, bool activo, bool centro) {
+    const float largo = medir(t, tam, bold);
+    if (largo <= ancho) { texto(t, centro ? x + (ancho - largo) / 2 : x, y, tam, c, bold); return; }
+    if (!activo || !anima) {
+        const std::string corto = recortado(t, ancho, tam, bold);
+        texto(corto, centro ? x + (ancho - medir(corto, tam, bold)) / 2 : x, y, tam, c, bold);
+        return;
+    }
+    // Quieto un momento para leer el principio; luego una vuelta completa y otra pausa
+    const float hueco = 60, velocidad = 95;
+    const Uint32 espera = 700, vuelta = espera + (Uint32)((largo + hueco) / velocidad * 1000);
+    const Uint32 punto = marcha("c|" + std::to_string((int)tam) + "|" + t) % vuelta;
+    const float corre = punto < espera ? 0 : (punto - espera) / 1000.f * velocidad;
+    pronto(punto < espera ? std::max<Uint32>(1, espera - punto) : 16);
+    const SDL_Rect marco = {(int)std::lround(x * escala), (int)std::lround(y * escala),
+                            (int)std::lround(ancho * escala), (int)std::lround(tam * 1.6f * escala)};
+    SDL_RenderSetClipRect(r, &marco);
+    fino = corre > 0;
+    texto(t, x - corre, y, tam, c, bold);
+    texto(t, x - corre + largo + hueco, y, tam, c, bold);
+    fino = false;
+    SDL_RenderSetClipRect(r, nullptr);
+}
+
+void Dibujo::pasando(const std::vector<std::string>& l, float x, float y, float alto, int visibles,
+                     float tam, SDL_Color c, bool centro) {
+    const int n = (int)l.size(), sobran = n - visibles;
+    float subido = 0;
+    if (sobran > 0 && anima) {
+        // Pausa para leer lo primero, sube seguido (mas despacio si la caja es baja) y pausa al final
+        const Uint32 espera = 2500, porLinea = visibles <= 2 ? 2200 : 1500, final_ = 2000;
+        const Uint32 recorrido = porLinea * sobran, ciclo = espera + recorrido + final_;
+        const Uint32 punto = marcha("p|" + std::to_string(n) + "|" + l.front()) % ciclo;
+        if (punto < espera) pronto(espera - punto);
+        else if (punto - espera < recorrido) { subido = (punto - espera) / (float)porLinea; pronto(16); }
+        else { subido = (float)sobran; pronto(ciclo - punto); }
+    }
+    const SDL_Rect marco = {0, (int)std::lround(y * escala), 0, (int)std::lround(alto * visibles * escala)};
+    SDL_Rect corte = marco;
+    int pw, ph;
+    SDL_GetRendererOutputSize(r, &pw, &ph);
+    corte.w = pw;
+    SDL_RenderSetClipRect(r, &corte);
+    fino = subido > 0 && subido < sobran;
+    for (int i = 0; i < n; ++i) {
+        const float yl = y + (i - subido) * alto;
+        if (yl <= y - alto || yl >= y + alto * visibles) continue;
+        std::string s = l[i];
+        if (sobran > 0 && !anima && i == visibles - 1) s += "...";
+        texto(s, centro ? x - medir(s, tam, false) / 2 : x, yl, tam, c);
+    }
+    fino = false;
+    SDL_RenderSetClipRect(r, nullptr);
 }
 
 // Cuarto de circulo suavizado (grosor 0 = relleno)
@@ -257,6 +386,14 @@ void Dibujo::estrella(float x, float y, float tam, SDL_Color c, bool llena) {
     SDL_RenderCopyF(r, t, nullptr, &q);
 }
 
+void Dibujo::icono(Icono i, float x, float y, float tam, SDL_Color c) {
+    SDL_Texture* t = iconos[i];
+    SDL_SetTextureColorMod(t, c.r, c.g, c.b);
+    SDL_SetTextureAlphaMod(t, c.a);
+    SDL_FRect q = {x * escala, y * escala, tam * escala, tam * escala};
+    SDL_RenderCopyF(r, t, nullptr, &q);
+}
+
 void Dibujo::fondo(float matiz, float wl, float hl) {
     SDL_SetRenderDrawColor(r, 8, 10, 17, 255);
     SDL_RenderClear(r);
@@ -266,8 +403,9 @@ void Dibujo::fondo(float matiz, float wl, float hl) {
     SDL_RenderCopyF(r, mancha, nullptr, &d);
 }
 
-SDL_Texture* Dibujo::portada(const char* nombre, const char* sistema, int matiz, int forma, const std::string& archivo) {
-    std::string clave = archivo.empty() ? std::string(nombre) + "|" + sistema : archivo;
+SDL_Texture* Dibujo::portada(const char* nombre, const char* sistema, int matiz, int forma, const std::string& archivo,
+                             bool cuadrada) {
+    std::string clave = (cuadrada ? "q|" : "") + (archivo.empty() ? std::string(nombre) + "|" + sistema : archivo);
     auto it = portadas.find(clave);
     if (it != portadas.end()) return it->second;
 
@@ -275,7 +413,7 @@ SDL_Texture* Dibujo::portada(const char* nombre, const char* sistema, int matiz,
         for (auto& p : portadas) SDL_DestroyTexture(p.second);
         portadas.clear();
     }
-    const int W = std::clamp((int)std::lround(330 * escala), 240, 540), H = W * 3 / 2;
+    const int W = std::clamp((int)std::lround(330 * escala), 240, 540), H = cuadrada ? W : W * 3 / 2;
     if (!archivo.empty()) {                            // portada descargada
         std::ifstream f(std::filesystem::u8path(archivo), std::ios::binary);
         std::ostringstream o;
@@ -286,6 +424,14 @@ SDL_Texture* Dibujo::portada(const char* nombre, const char* sistema, int matiz,
         if (im) {
             std::vector<Uint8> p(im, im + (size_t)iw * ih * 4);
             stbi_image_free(im);
+            if (cuadrada && iw != ih) {                // el centro: ahi quedo entera la caratula
+                const int lado = std::min(iw, ih), x0 = (iw - lado) / 2, y0 = (ih - lado) / 2;
+                std::vector<Uint8> q((size_t)lado * lado * 4);
+                for (int y = 0; y < lado; ++y)
+                    std::copy_n(&p[((size_t)(y + y0) * iw + x0) * 4], (size_t)lado * 4, &q[(size_t)y * lado * 4]);
+                p.swap(q);
+                iw = ih = lado;
+            }
             const float rad = iw * .055f;              // esquinas redondeadas
             for (int y = 0; y < ih; ++y)
                 for (int x = 0; x < iw; ++x) {
@@ -324,7 +470,9 @@ SDL_Texture* Dibujo::portada(const char* nombre, const char* sistema, int matiz,
         for (int x = 0; x < W; ++x) {
             float t = std::clamp(((x - W * .5f) * ux + (y - H * .5f) * uy) / largo + .5f, 0.f, 1.f);
             float col[3] = {c1.r + (c2.r - c1.r) * t, c1.g + (c2.g - c1.g) * t, c1.b + (c2.b - c1.b) * t};
-            int n = dentro(x + .25f, y + .25f) + dentro(x + .75f, y + .25f) + dentro(x + .25f, y + .75f) + dentro(x + .75f, y + .75f);
+            // En las cuadradas la figura va mas chica y arriba, para no chocar con el nombre
+            const float k = cuadrada ? 1.45f : 1.f, fx = (x - W * .5f) * k + W * .5f, fy = y * k;
+            int n = dentro(fx + .25f, fy + .25f) + dentro(fx + .75f, fy + .25f) + dentro(fx + .25f, fy + .75f) + dentro(fx + .75f, fy + .75f);
             float a = n / 4.f * .85f;
             col[0] += (cf.r - col[0]) * a; col[1] += (cf.g - col[1]) * a; col[2] += (cf.b - col[2]) * a;
             float ex = std::max({radio - x - .5f, x + .5f - (W - radio), 0.f});
@@ -355,6 +503,19 @@ SDL_Texture* Dibujo::portada(const char* nombre, const char* sistema, int matiz,
     pintarTexto(px, W, H, normal, sistema, margen, H - W * .12f, W * .065f, {255, 255, 255, 190}, W * .009f);
 
     return portadas[clave] = subir(r, px, W, H);
+}
+
+// La franja central de la imagen con la proporcion del hueco: de una portada 2:3 sale su fotograma apaisado
+void Dibujo::escena(SDL_Texture* t, float x, float y, float w, float h, Uint8 luz) {
+    int tw = 0, th = 0;
+    if (!t || SDL_QueryTexture(t, nullptr, nullptr, &tw, &th) != 0 || h <= 0) return;
+    SDL_Rect o = {0, 0, tw, th};
+    if (tw * h > th * w) { o.w = (int)std::lround(th * w / h); o.x = (tw - o.w) / 2; }
+    else { o.h = (int)std::lround(tw * h / w); o.y = (th - o.h) / 2; }
+    SDL_SetTextureAlphaMod(t, 255);
+    SDL_SetTextureColorMod(t, luz, luz, luz);
+    SDL_FRect d = {x * escala, y * escala, w * escala, h * escala};
+    SDL_RenderCopyF(r, t, &o, &d);
 }
 
 void Dibujo::imagen(SDL_Texture* t, float x, float y, float w, float h, Uint8 alfa, Uint8 luz) {
