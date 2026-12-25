@@ -284,7 +284,7 @@ void Internet::iniciar(const std::string& carpetaDatos, std::function<void()> av
     fs::create_directories(fs::u8path(dir) / "portadas", ec);
     if (!fs::exists(fs::u8path(dir) / "claves.txt", ec)) {
         std::ofstream f(fs::u8path(dir) / "claves.txt", std::ios::binary);
-        f << "# Pega cada clave despues del signo =, guarda y pulsa F5 en el launcher.\r\n"
+        f << "# Pega cada clave despues del signo =, guarda y actualiza el launcher (F5 de fabrica).\r\n"
              "# No compartas este archivo.\r\n"
              "# SteamGridDB: steamgriddb.com > Preferences > API\r\n"
              "steamgriddb=\r\n"

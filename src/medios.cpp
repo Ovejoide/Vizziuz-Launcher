@@ -552,6 +552,12 @@ void Medios::iniciar(const std::string& carpetaDatos) {
             continue;
         }
         if (tipo == "tema") { if (!listas.empty()) listas.back().rutas.push_back(r); continue; }
+        if (tipo == "carpetapropia") {               // numero, nombre; debajo van sus videos
+            const size_t u = r.find('\t');
+            if (u != std::string::npos) carpetas.push_back({std::atoi(r.c_str()), r.substr(u + 1), {}});
+            continue;
+        }
+        if (tipo == "encarpeta") { if (!carpetas.empty()) carpetas.back().rutas.push_back(r); continue; }
         if (tipo == "terminado") { terminados.insert(r); continue; }
         if (tipo == "pista") {                       // a|s, puesto, grupo, nombre
             const size_t u = r.find('\t'), v = u == std::string::npos ? u : r.find('\t', u + 1),
@@ -594,6 +600,10 @@ void Medios::guardar() const {
     for (const ListaPropia& l : listas) {
         f << "lista\t" << l.id << "\t" << l.nombre << "\n";
         for (const std::string& r : l.rutas) f << "tema\t" << r << "\n";
+    }
+    for (const ListaPropia& l : carpetas) {
+        f << "carpetapropia\t" << l.id << "\t" << l.nombre << "\n";
+        for (const std::string& r : l.rutas) f << "encarpeta\t" << r << "\n";
     }
     for (const auto& v : vistos) f << "visto\t" << v.first << "\t" << v.second << "\n";
     for (const auto& p : progresos) f << "progreso\t" << p.first << "\t" << p.second << "\n";
@@ -827,7 +837,101 @@ void Medios::escanear() {
     videos = agrupar(carpetasVideo, archivosVideo, false);
     musica = agrupar(carpetasMusica, archivosMusica, true, ocultas);
     escaneado = true;
+    videosBase = videos;
+    armarCarpetas();
     armarListas();
+}
+
+void Medios::armarCarpetas() {
+    std::map<std::string, size_t> donde;
+    for (size_t c = 0; c < carpetas.size(); ++c)
+        for (const std::string& r : carpetas[c].rutas) donde[minus(r)] = c;
+    std::vector<std::vector<Medio>> dentro(carpetas.size());
+    videos = videosBase;
+    for (Grupo& g : videos) {
+        std::shared_ptr<const Grupo> origen;
+        std::vector<Medio> quedan;
+        for (int i = 0; i < (int)g.medios.size(); ++i) {
+            const Medio& m = g.medios[i];
+            const auto it = donde.find(minus(m.ruta));
+            if (it == donde.end()) { quedan.push_back(m); continue; }
+            if (!origen) origen = std::make_shared<Grupo>(g);
+            Medio n = m;
+            n.de = origen;
+            n.enDe = i;
+            if (origen->suelto()) {                  // una pelicula conserva su nombre y sus datos
+                n.nombre = origen->nombre;
+                n.poster = origen->poster;
+                n.texto = origen->texto;
+            } else if (origen->serie) {              // un capitulo necesita el nombre de su serie
+                std::string cual = m.nombre;
+                if (m.capitulo) cual = (m.temporada ? "T" + std::to_string(m.temporada) + " " : std::string()) + "Cap. " + std::to_string(m.capitulo);
+                n.nombre = origen->nombre + u8" \u00b7 " + cual;
+            }
+            n.capitulo = n.temporada = 0;
+            n.agregado = false;
+            dentro[it->second].push_back(n);
+        }
+        const bool quedoUno = quedan.size() == 1 && g.medios.size() > 1 && !g.serie;
+        g.medios = std::move(quedan);
+        if (quedoUno) g.nombre = g.medios[0].nombre;
+    }
+    videos.erase(std::remove_if(videos.begin(), videos.end(), [](const Grupo& g) { return g.medios.empty(); }), videos.end());
+    for (size_t c = 0; c < carpetas.size(); ++c) {
+        Grupo g;
+        g.carpeta = carpetas[c].id;
+        g.id = "car:" + std::to_string(carpetas[c].id);
+        g.nombre = carpetas[c].nombre;
+        g.medios = std::move(dentro[c]);
+        videos.push_back(std::move(g));
+    }
+    std::stable_sort(videos.begin(), videos.end(), [](const Grupo& a, const Grupo& b) { return minus(a.nombre) < minus(b.nombre); });
+}
+
+ListaPropia* Medios::carpeta(int id) {
+    for (ListaPropia& l : carpetas) if (l.id == id) return &l;
+    return nullptr;
+}
+
+const ListaPropia* Medios::carpetaDe(const std::string& r) const {
+    for (const ListaPropia& l : carpetas)
+        for (const std::string& x : l.rutas) if (minus(x) == minus(r)) return &l;
+    return nullptr;
+}
+
+int Medios::crearCarpeta(const std::string& nombre) {
+    int id = 1;
+    for (const ListaPropia& l : carpetas) id = std::max(id, l.id + 1);
+    carpetas.push_back({id, nombre, {}});
+    guardar();
+    armarCarpetas();
+    return id;
+}
+
+void Medios::ponerEnCarpeta(int id, const std::string& r, bool poner) {
+    ListaPropia* destino = carpeta(id);
+    if (!destino) return;
+    const std::string cual = minus(r);
+    auto sacar = [&](ListaPropia& l) {
+        l.rutas.erase(std::remove_if(l.rutas.begin(), l.rutas.end(), [&](const std::string& x) { return minus(x) == cual; }), l.rutas.end());
+    };
+    if (poner) {
+        for (ListaPropia& l : carpetas) sacar(l);            // solo puede estar en una
+        destino->rutas.push_back(r);
+    } else sacar(*destino);
+    guardar();
+    armarCarpetas();
+}
+
+void Medios::renombrarCarpeta(int id, const std::string& nombre) {
+    if (ListaPropia* l = carpeta(id)) { l->nombre = nombre; guardar(); armarCarpetas(); }
+}
+
+void Medios::borrarCarpeta(int id) {
+    carpetas.erase(std::remove_if(carpetas.begin(), carpetas.end(), [id](const ListaPropia& l) { return l.id == id; }), carpetas.end());
+    favoritos.erase("car:" + std::to_string(id));            // el numero puede volver a usarse
+    guardar();
+    armarCarpetas();
 }
 
 namespace {

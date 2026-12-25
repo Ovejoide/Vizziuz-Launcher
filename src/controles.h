@@ -20,6 +20,14 @@ struct Enlace {
     bool operator==(const Enlace& o) const { return t[0] == o.t[0] && t[1] == o.t[1] && m[0] == o.m[0] && m[1] == o.m[1]; }
 };
 
+// Controles del propio launcher (no de las consolas). El orden es el de crearAcciones
+enum AccionLauncher { L_IZQ, L_DER, L_ARRIBA, L_ABAJO, L_ACEPTAR, L_ATRAS, L_FAVORITO, L_TAB_ANT, L_TAB_SIG, L_BUSCAR,
+                      L_ACTUALIZAR, L_PORTADA, L_COLECCIONES, L_INFO, L_LOGROS, L_CONTROLES, L_QUITAR, L_CLAVES };
+enum AccionMedios { M_CONTINUAR, M_ALBUM, M_ALEATORIO, M_MEZCLAR, M_ORDEN, M_VISTO, M_VISTA, M_CARPETAS, M_OPCIONES,
+                    M_REPRODUCTOR, M_PANTALLA };
+enum AccionMusica { R_PAUSA, R_ANTERIOR, R_SIGUIENTE, R_FAVORITA, R_REPETIR, R_MEZCLAR, R_DETENER, R_RETROCEDER, R_ADELANTAR };
+enum AccionVideo { V_PAUSA, V_ATRAS, V_ADELANTE, V_SUBIR, V_BAJAR, V_AUDIO, V_SUBTITULOS, V_OPENING, V_CERRAR };
+
 struct Accion {
     const char *clave, *es, *en;
     int id;          // boton del RetroPad, o eje (0 = X, 1 = Y) si es de un stick
@@ -40,6 +48,71 @@ inline std::vector<Accion> crearAcciones(const std::string& s) {
         v.push_back({clave, es, en, eje, stick, signo, {{t, SIN_TECLA}, {m, SIN_BOTON}}});
     };
     const bool n64 = s == "N64", ps1 = s == "PS1";
+
+    if (s == "LCH") {
+        const int PA = SDL_CONTROLLER_BUTTON_DPAD_UP, PB = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
+        const int PI = SDL_CONTROLLER_BUTTON_DPAD_LEFT, PD = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+        boton("izq", "Izquierda", "Left", 0, SDL_SCANCODE_LEFT, PI, SIN_TECLA, ejeMando(LX, false));
+        boton("der", "Derecha", "Right", 0, SDL_SCANCODE_RIGHT, PD, SIN_TECLA, ejeMando(LX, true));
+        boton("arriba", "Arriba", "Up", 0, SDL_SCANCODE_UP, PA, SIN_TECLA, ejeMando(LY, false));
+        boton("abajo", "Abajo", "Down", 0, SDL_SCANCODE_DOWN, PB, SIN_TECLA, ejeMando(LY, true));
+        boton("aceptar", "Aceptar / jugar", "Accept / play", 0, SDL_SCANCODE_RETURN, SDL_CONTROLLER_BUTTON_A,
+              SDL_SCANCODE_KP_ENTER, SDL_CONTROLLER_BUTTON_START);
+        boton("atras", u8"Atrás", "Back", 0, SDL_SCANCODE_BACKSPACE, SDL_CONTROLLER_BUTTON_B);
+        boton("favorito", "Favorito", "Favorite", 0, SDL_SCANCODE_F, SDL_CONTROLLER_BUTTON_Y);
+        boton("tab_ant", u8"Pestaña anterior", "Previous tab", 0, SDL_SCANCODE_Q, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+        boton("tab_sig", u8"Pestaña siguiente", "Next tab", 0, SDL_SCANCODE_E, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+        boton("buscar", "Buscar (y siempre /)", "Search (and always /)", 0, SIN_TECLA, ejeMando(LT, true));
+        boton("actualizar", "Actualizar", "Refresh", 0, SDL_SCANCODE_F5, SDL_CONTROLLER_BUTTON_X);
+        boton("portada", "Cambiar portada", "Change cover", 0, SDL_SCANCODE_P, ejeMando(RT, true));
+        boton("colecciones", "Colecciones de juegos", "Game collections", 0, SDL_SCANCODE_C, SDL_CONTROLLER_BUTTON_START);
+        boton("info", u8"Información", "Info", 0, SDL_SCANCODE_I, SDL_CONTROLLER_BUTTON_LEFTSTICK, SDL_SCANCODE_F1);
+        boton("logros", "Logros", "Achievements", 0, SDL_SCANCODE_L, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+        boton("controles", "Controles", "Controls", 0, SDL_SCANCODE_F3, SDL_CONTROLLER_BUTTON_BACK);
+        boton("quitar", "Quitar / eliminar", "Remove / delete", 0, SDL_SCANCODE_DELETE, SIN_BOTON);
+        boton("claves", "Claves de internet", "Online keys", 0, SDL_SCANCODE_F2, SIN_BOTON);
+        return v;
+    }
+    if (s == "MED") {       // solo en Videos y Musica; ganan a las del launcher cuando se pueden usar
+        const int ST = SDL_CONTROLLER_BUTTON_START, BK = SDL_CONTROLLER_BUTTON_BACK;
+        boton("continuar", "Continuar la serie", "Resume show", 0, SDL_SCANCODE_C, ST);
+        boton("album", u8"Música: tocar álbum", "Music: play album", 0, SDL_SCANCODE_C, ST);
+        boton("aleatorio", u8"Música: álbum mezclado", "Music: shuffle album", 0, SDL_SCANCODE_A, BK);
+        boton("mezclar", u8"Música: mezclar todo", "Music: shuffle all", 0, SDL_SCANCODE_S, ejeMando(LT, true));
+        boton("orden", "Cambiar el orden", "Change sort", 0, SDL_SCANCODE_O, BK);
+        boton("visto", "Marcar visto", "Mark watched", 0, SDL_SCANCODE_V, ST, SIN_TECLA, BK);
+        boton("vista", u8"Todo / Listas / Álbumes", "All / Lists / Albums", 0, SDL_SCANCODE_V, SIN_BOTON);
+        boton("carpetas", "Carpetas y listas", "Folders and lists", 0, SDL_SCANCODE_G, SIN_BOTON);
+        boton("opciones", u8"Menú de opciones", "Options menu", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_X);
+        boton("reproductor", "Elegir reproductor", "Choose player", 0, SDL_SCANCODE_R, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+        boton("pantalla", u8"Pantalla de música", "Music screen", 0, SDL_SCANCODE_M, SIN_BOTON);
+        return v;
+    }
+    if (s == "REP") {       // la musica que esta sonando: en su pantalla (y pausa, anterior y siguiente, en todas)
+        boton("pausa", "Pausa / seguir", "Play / pause", 0, SDL_SCANCODE_SPACE, SDL_CONTROLLER_BUTTON_A,
+              SDL_SCANCODE_RETURN, SDL_CONTROLLER_BUTTON_START);
+        boton("anterior", u8"Canción anterior", "Previous song", 0, SDL_SCANCODE_B, SIN_BOTON);
+        boton("siguiente", u8"Canción siguiente", "Next song", 0, SDL_SCANCODE_N, SIN_BOTON);
+        boton("favorita", "Favorita", "Favorite", 0, SDL_SCANCODE_F, SDL_CONTROLLER_BUTTON_Y);
+        boton("repetir", "Repetir", "Repeat", 0, SDL_SCANCODE_R, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+        boton("mezclar", "Mezclar", "Shuffle", 0, SDL_SCANCODE_A, SDL_CONTROLLER_BUTTON_BACK);
+        boton("detener", u8"Detener la música", "Stop music", 0, SDL_SCANCODE_X, SDL_CONTROLLER_BUTTON_X);
+        boton("retroceder", "Retroceder 10 s", "Back 10 s", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+        boton("adelantar", "Adelantar 10 s", "Forward 10 s", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+        return v;
+    }
+    if (s == "VIS") {       // mando mientras el video esta en el reproductor; el teclado es del reproductor
+        boton("pausa", "Pausa / seguir", "Play / pause", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_A, SIN_TECLA, SDL_CONTROLLER_BUTTON_START);
+        boton("atras", "Retroceder", "Rewind", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
+        boton("adelante", "Adelantar", "Forward", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+        boton("subir", "Subir volumen", "Volume up", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_DPAD_UP);
+        boton("bajar", "Bajar volumen", "Volume down", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
+        boton("audio", "Cambiar audio", "Next audio", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_X);
+        boton("subtitulos", u8"Cambiar subtítulos", "Next subtitles", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_Y);
+        boton("opening", "Saltar opening", "Skip opening", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+        boton("cerrar", "Cerrar el video", "Close video", 0, SIN_TECLA, SDL_CONTROLLER_BUTTON_B);
+        return v;
+    }
 
     if (n64) {
         palanca("stick_arriba", u8"Stick ↑", u8"Stick ↑", 0, 1, -1, SDL_SCANCODE_UP, ejeMando(LY, false));
@@ -273,7 +346,9 @@ public:
         const int nada = mando ? SIN_BOTON : SIN_TECLA;
         auto par = [&](size_t i) { return mando ? m.enlaces[i].m : m.enlaces[i].t; };
         const int anterior = par(cual)[0];
-        for (size_t i = 0; i < m.enlaces.size(); ++i) {
+        // si ya era suyo no hay nada que repartir: varias acciones de contexto comparten boton
+        const bool suyo = par(cual)[0] == codigo || par(cual)[1] == codigo;
+        for (size_t i = 0; i < m.enlaces.size() && !suyo; ++i) {
             int* p = par(i);
             if (i == cual || (p[0] != codigo && p[1] != codigo)) continue;
             if (p[1] == codigo) p[1] = nada;
@@ -294,6 +369,15 @@ public:
         Mapa& m = de(sistema);
         for (size_t i = 0; i < m.acciones.size(); ++i) m.enlaces[i] = m.acciones[i].inicial;
         guardar();
+    }
+    // La accion usa esta tecla (SDL_Scancode) o este boton o direccion del mando
+    bool tecla(const std::string& sistema, size_t cual, int codigo) {
+        const Enlace& e = de(sistema).enlaces[cual];
+        return codigo != SIN_TECLA && (e.t[0] == codigo || e.t[1] == codigo);
+    }
+    bool mando(const std::string& sistema, size_t cual, int codigo) {
+        const Enlace& e = de(sistema).enlaces[cual];
+        return codigo != SIN_BOTON && (e.m[0] == codigo || e.m[1] == codigo);
     }
     bool cambiado(const std::string& sistema, bool mando) {
         const Mapa& m = de(sistema);

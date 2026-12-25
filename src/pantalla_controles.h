@@ -16,10 +16,12 @@ public:
     bool abierta = false;
 
     static constexpr int N_CONSOLAS = (int)(sizeof(CONSOLAS) / sizeof(CONSOLAS[0]));
+    static constexpr int N_PROPIAS = 4;      // las del launcher van primero: LCH, MED, REP, VIS
+    static constexpr int N_MAPAS = N_PROPIAS + N_CONSOLAS;
 
-    void abrir(const std::string& sistema, bool enJuego) {
+    void abrir(const std::string& s, bool enJuego) {
         consola = 0;
-        for (int i = 0; i < N_CONSOLAS; ++i) if (sistema == CONSOLAS[i].sistema) consola = i;
+        for (int i = 0; i < N_MAPAS; ++i) if (s == nombreMapa(i)) consola = i;
         fija = enJuego;
         fila = columna = captura = 0;
         nota = 0;
@@ -35,12 +37,14 @@ public:
             if (s == SDL_SCANCODE_ESCAPE) captura = 0;
             else if (captura == 2) { if (s == SDL_SCANCODE_DELETE) borrar(); }
             else if (s == SDL_SCANCODE_DELETE) borrar();
-            else if (s == SDL_SCANCODE_F3 || s == SDL_SCANCODE_F4 || s == SDL_SCANCODE_F5 || s == SDL_SCANCODE_F6 ||
-                     s == SDL_SCANCODE_F7 || s == SDL_SCANCODE_F8 || s == SDL_SCANCODE_F12 || s == SDL_SCANCODE_TAB) nota = 1;
-            else if (s != SDL_SCANCODE_UNKNOWN) { ctl->asignar(sistema(), fila, false, s); captura = nota = 0; }
+            else if (!propio() && (s == SDL_SCANCODE_F3 || s == SDL_SCANCODE_F4 || s == SDL_SCANCODE_F5 || s == SDL_SCANCODE_F6 ||
+                     s == SDL_SCANCODE_F7 || s == SDL_SCANCODE_F8 || s == SDL_SCANCODE_F12 || s == SDL_SCANCODE_TAB)) nota = 1;
+            else if (propio() && s == SDL_SCANCODE_SLASH) nota = 1;        // buscar
+            else if (s != SDL_SCANCODE_UNKNOWN) poner(false, s);
             return;
         }
         const SDL_Keycode k = e.keysym.sym;
+        if (soloMando()) columna = 1;
         if (k == SDLK_ESCAPE || k == SDLK_F3) cerrar();
         else if (k == SDLK_UP) mover(3);
         else if (k == SDLK_DOWN) mover(4);
@@ -54,7 +58,7 @@ public:
 
     void boton(int b) {
         if (captura == 2) {
-            if (b != SDL_CONTROLLER_BUTTON_GUIDE) { ctl->asignar(sistema(), fila, true, b); captura = nota = 0; }
+            if (b != SDL_CONTROLLER_BUTTON_GUIDE) poner(true, b);
             return;
         }
         if (captura) { captura = 0; return; }        // un boton cancela la espera de una tecla
@@ -74,14 +78,20 @@ public:
         }
         const bool gatillo = cual == SDL_CONTROLLER_AXIS_TRIGGERLEFT || cual == SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
         if (std::abs(valor) < (gatillo ? 16000 : 22000)) return false;
-        ctl->asignar(sistema(), fila, true, ejeMando(cual, valor > 0));
-        captura = nota = 0;
+        poner(true, ejeMando(cual, valor > 0));
         return true;
     }
 
     void mover(int dir) {                            // 1 izquierda, 2 derecha, 3 arriba, 4 abajo
         if (captura) return;
+        nota = 0;
         const int n = total(), mitad = (n + 1) / 2;
+        if (soloMando()) {                           // una sola columna de botones
+            if (dir <= 2) { if (fila >= n) fila = dir == 1 ? n : n + 1;
+                            else if (dir == 1 && fila >= mitad) fila -= mitad;
+                            else if (dir == 2 && fila + mitad < n) fila += mitad;
+                            columna = 1; return; }
+        }
         if (dir == 3) fila = (fila + n + 1) % (n + 2);
         else if (dir == 4) fila = (fila + 1) % (n + 2);
         else if (fila >= n) fila = dir == 1 ? n : n + 1;
@@ -103,31 +113,38 @@ public:
         const Mapa& m = ctl->de(sistema());
         const int n = total(), mitad = (n + 1) / 2;
 
-        centrado(es ? "Controles" : "Controls", W / 2, 24, 26, blanco, true);
-        if (fija) centrado(sistema(), W / 2, 76, 17, tenue, true);
+        if (soloMando()) columna = 1;
+        centrado(es ? "Controles" : "Controls", W / 2, 14, 26, blanco, true);
+        if (fija) centrado(sistema(), W / 2, 70, 17, tenue, true);
         else {
-            float ancho = -6;
-            for (int i = 0; i < N_CONSOLAS; ++i) ancho += d.medir(CONSOLAS[i].sistema, 15, true) + 32;
-            float x = (W - ancho) / 2;
-            for (int i = 0; i < N_CONSOLAS; ++i) {
-                const float w = d.medir(CONSOLAS[i].sistema, 15, true) + 26;
-                const bool on = i == consola;
-                if (on) d.caja(x, 70, w, 32, 16, blanco);
-                d.texto(CONSOLAS[i].sistema, x + 13, 75, 15, on ? oscuro : tenue, on);
-                zona(x, 70, w, 32, [this, i](int) { consola = i; fila = columna = captura = 0; });
-                x += w + 6;
-            }
+            auto fila_ = [&](int desde, int hasta, float y) {
+                float ancho = -6;
+                for (int i = desde; i < hasta; ++i) ancho += d.medir(rotulo(i, es), 15, true) + 32;
+                float x = (W - ancho) / 2;
+                for (int i = desde; i < hasta; ++i) {
+                    const std::string s = rotulo(i, es);
+                    const float w = d.medir(s, 15, true) + 26;
+                    const bool on = i == consola;
+                    if (on) d.caja(x, y, w, 30, 15, blanco);
+                    d.texto(s, x + 13, y + 4, 15, on ? oscuro : tenue, on);
+                    zona(x, y, w, 30, [this, i](int) { consola = i; fila = columna = captura = nota = 0; });
+                    x += w + 6;
+                }
+            };
+            fila_(0, N_PROPIAS, 52);
+            fila_(N_PROPIAS, N_MAPAS, 88);
         }
 
+        const bool uno = soloMando();
         for (int col = 0; col < 2; ++col) {
             const float x = W / 2 + (col ? 20 : -590);
-            d.texto(es ? "Teclado" : "Keyboard", x + 190, 122, 13, tenue, true);
-            d.texto(es ? "Mando" : "Controller", x + 380, 122, 13, tenue, true);
+            if (!uno) d.texto(es ? "Teclado" : "Keyboard", x + 190, 128, 13, tenue, true);
+            d.texto(es ? "Mando" : "Controller", x + 380, 128, 13, tenue, true);
         }
         for (int i = 0; i < n; ++i) {
-            const float x = W / 2 + (i < mitad ? -590 : 20), y = 146 + (i % mitad) * 40.f;
-            d.texto(es ? m.acciones[i].es : m.acciones[i].en, x + 8, y + 7, 15, blanco);
-            for (int c = 0; c < 2; ++c) {
+            const float x = W / 2 + (i < mitad ? -590 : 20), y = 150 + (i % mitad) * 39.f;
+            d.corrido(es ? m.acciones[i].es : m.acciones[i].en, x + 8, y + 7, uno ? 360.f : 178.f, 15, blanco, false, i == fila);
+            for (int c = uno ? 1 : 0; c < 2; ++c) {
                 const float bx = x + (c ? 380 : 190), bw = c ? 190.f : 180.f;
                 const bool aqui = i == fila && c == columna;
                 const bool esperando = aqui && captura == c + 1;
@@ -143,30 +160,39 @@ public:
             }
         }
 
-        const float yn = 146 + mitad * 40.f + 14;
+        const float yn = 150 + mitad * 39.f + 10;
         std::string ayuda;
-        if (nota) ayuda = es ? "Esa tecla la usa el launcher. Elige otra." : "The launcher uses that key. Pick another.";
+        if (nota == 2) ayuda = (es ? u8"Guardado. Ojo, también se usa para: " : "Saved. Note, it is also used for: ") + nombreAccion(es);
+        else if (nota) ayuda = es ? "Esa tecla la usa el launcher. Elige otra." : "The launcher uses that key. Pick another.";
         else if (captura) ayuda = es ? "Esc: cancelar  ·  Supr: dejar sin asignar" : "Esc: cancel  ·  Del: leave unassigned";
         else if (conMando) {
             ayuda = std::string(ps ? (es ? "Cruz" : "Cross") : "A") + (es ? ": cambiar  ·  " : ": change  ·  ") +
                     (ps ? (es ? u8"Círculo" : "Circle") : "B") + (es ? ": volver  ·  " : ": back  ·  ") +
                     (ps ? (es ? "Cuadrado" : "Square") : "X") + (es ? ": borrar" : ": clear");
-            if (!fija) ayuda += std::string("  ·  ") + (ps ? "L1 R1" : "LB RB") + (es ? ": consola" : ": system");
+            if (!fija) ayuda += std::string("  ·  ") + (ps ? "L1 R1" : "LB RB") + (es ? u8": sección" : ": section");
         } else {
             ayuda = es ? u8"Clic o Enter: cambiar  ·  Supr: borrar  ·  Esc: volver" : "Click or Enter: change  ·  Del: clear  ·  Esc: back";
-            if (!fija) ayuda += es ? "  ·  Q E: consola" : "  ·  Q E: system";
+            if (!fija) ayuda += es ? u8"  ·  Q E: sección" : "  ·  Q E: section";
         }
         centrado(ayuda, W / 2, yn, 14, blanco, false);
         std::string extra = es ? "Fijas: Esc pausa, F5 guardar estado, F8 cargar estado."
                                : "Fixed: Esc pause, F5 save state, F8 load state.";
         if (sistema() == "DS") extra += es ? u8" Táctil: mouse, o stick derecho y R2. Tab cambia las pantallas."
                                            : " Touch: mouse, or right stick and R2. Tab switches screens.";
+        if (sistema() == "LCH") extra = es ? u8"En menús y ventanas quedan fijos: flechas, Enter y Esc (cruceta, A y B). Buscar: /"
+                                           : "In menus and windows these are fixed: arrows, Enter and Esc (d-pad, A and B). Search: /";
+        if (sistema() == "MED") extra = es ? u8"Valen en Videos y Música. La música suena en tu reproductor, con sus propios controles."
+                                           : "Used in Videos and Music. Music plays in your own player, with its own controls.";
+        if (sistema() == "REP") extra = es ? u8"En la pantalla de música. Las flechas (cruceta) cambian de canción y volumen; Esc (B) sale."
+                                           : "In the music screen. Arrows (d-pad) change song and volume; Esc (B) leaves.";
+        if (sistema() == "VIS") extra = es ? u8"Mando mientras el video está en el reproductor (el stick izquierdo hace de cruceta)."
+                                           : "Controller while the video is in the player (the left stick acts as the d-pad).";
         centrado(extra, W / 2, yn + 22, 12, tenue, false);
 
         const char* botones[] = {es ? "Restaurar predeterminados" : "Restore defaults", es ? "Volver" : "Back"};
         const float anchos[] = {280, 160};
         float x = W / 2 - (280 + 160 + 16) / 2.f;
-        const float y = std::min(yn + 52, H - 54);
+        const float y = std::min(yn + 46, H - 48);
         for (int i = 0; i < 2; ++i) {
             const bool aqui = fila == n + i;
             d.caja(x, y, anchos[i], 40, 20, {255, 255, 255, (Uint8)(aqui ? 70 : 34)});
@@ -178,20 +204,54 @@ public:
     }
 
 private:
-    int consola = 0, fila = 0, columna = 0, captura = 0, nota = 0;   // captura: 1 tecla, 2 mando
+    int consola = 0, fila = 0, columna = 0, captura = 0, nota = 0;   // captura: 1 tecla, 2 mando; nota: 1 no vale, 2 compartida
+    int otraSeccion = 0, otraFila = 0;                                // con que accion se comparte
     bool fija = false, esperaReposo = false;
 
-    std::string sistema() const { return CONSOLAS[consola].sistema; }
+    static std::string nombreMapa(int i) {
+        return i == 0 ? "LCH" : i == 1 ? "MED" : i == 2 ? "REP" : i == 3 ? "VIS" : CONSOLAS[i - N_PROPIAS].sistema;
+    }
+    static std::string rotulo(int i, bool es) {
+        if (i == 0) return "Launcher";
+        if (i == 1) return es ? u8"Videos y música" : "Videos and music";
+        if (i == 2) return es ? u8"Música sonando" : "Now playing";
+        if (i == 3) return es ? "Al ver un video" : "While watching";
+        return nombreMapa(i);
+    }
+    std::string sistema() const { return nombreMapa(consola); }
+    bool propio() const { return consola < N_PROPIAS; }
+    bool soloMando() const { return sistema() == "VIS"; }
     int total() const { return (int)ctl->de(sistema()).acciones.size(); }
     void cambiarConsola(int d) {
         if (fija) return;
-        consola = (consola + d + N_CONSOLAS) % N_CONSOLAS;
-        fila = columna = 0;
+        consola = (consola + d + N_MAPAS) % N_MAPAS;
+        fila = columna = nota = 0;
     }
     bool enReposo() const {
         for (int a = 0; a < SDL_CONTROLLER_AXIS_MAX; ++a)
             if (std::abs(mandos->eje((SDL_GameControllerAxis)a)) > 12000) return false;
         return true;
+    }
+    std::string nombreAccion(bool es) const {
+        const Accion& a = ctl->de(nombreMapa(otraSeccion)).acciones[otraFila];
+        return std::string(es ? a.es : a.en) + " (" + rotulo(otraSeccion, es) + ")";
+    }
+    // Las secciones Launcher, Videos y musica y Musica sonando valen a la vez: se avisa si una pisa a otra
+    void poner(bool mando, int codigo) {
+        ctl->asignar(sistema(), fila, mando, codigo);
+        captura = nota = 0;
+        for (int i = 0; i < 3 && consola < 3; ++i) {
+            if (i == consola || (mando && (i == 2 || consola == 2))) continue;      // con el mando, la musica solo en su pantalla
+            const std::string cual = nombreMapa(i);
+            for (int k = 0; k < (int)ctl->de(cual).acciones.size(); ++k) {
+                if ((i == 2 && k > R_SIGUIENTE) || (consola == 2 && fila > R_SIGUIENTE)) continue;
+                if (mando ? !ctl->mando(cual, k, codigo) : !ctl->tecla(cual, k, codigo)) continue;
+                nota = 2;
+                otraSeccion = i;
+                otraFila = k;
+                return;
+            }
+        }
     }
     void borrar() { ctl->borrar(sistema(), fila, captura ? captura == 2 : columna == 1); captura = nota = 0; }
     void activar() {
@@ -204,6 +264,7 @@ private:
         }
     }
 
+public:
     static std::string nombreTecla(int s, bool es) {
         switch (s) {
             case SDL_SCANCODE_UP: return u8"↑";
@@ -214,6 +275,7 @@ private:
             case SDL_SCANCODE_KP_ENTER: return es ? u8"Enter núm." : "Num Enter";
             case SDL_SCANCODE_SPACE: return es ? "Espacio" : "Space";
             case SDL_SCANCODE_BACKSPACE: return es ? "Retroceso" : "Backspace";
+            case SDL_SCANCODE_DELETE: return es ? "Supr" : "Del";
             case SDL_SCANCODE_LSHIFT: return es ? "Shift izq." : "L-Shift";
             case SDL_SCANCODE_RSHIFT: return es ? "Shift der." : "R-Shift";
             case SDL_SCANCODE_LCTRL: return es ? "Ctrl izq." : "L-Ctrl";

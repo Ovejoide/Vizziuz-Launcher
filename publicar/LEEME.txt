@@ -1,4 +1,4 @@
-﻿VIZZIUZ LAUNCHER 1.3
+﻿VIZZIUZ LAUNCHER 1.3.1
 Launcher de juegos y emulador ligero para Windows 10 o superior (64 bits).
 
 EMPEZAR
@@ -52,6 +52,9 @@ VIDEOS Y MUSICA
 - F: favorito. Los favoritos salen primero en su pestana, y todos juntos en Favoritos.
 - F5 vuelve a revisar las carpetas. La tarjeta "Agregar carpeta", al final,
   permite agregar o quitar; quitar una carpeta no borra ningun archivo.
+- Carpetas personales: con G ("A carpeta") guardas un video en una carpeta tuya, o en
+  una nueva. Deja de verse suelto y sale dentro de ella. Se pueden renombrar, llenar y
+  eliminar; los videos no se borran. En el mando: X / Cuadrado > Opciones.
 
 MUSICA CON VLC O MPC-BE
 - Elige VLC o MPC-BE en el boton Reproductor de Musica. Suena sin abrir su ventana y se para
@@ -62,7 +65,7 @@ MUSICA CON VLC O MPC-BE
 - Supr quita del launcher la cancion o el album elegido; el archivo no se borra.
   Para recuperarlo: Agregar > Volver a mostrar lo quitado.
 - F marca una cancion con estrella. G la agrega a una lista tuya, o a una nueva.
-- V muestra solo tus listas: ahi puedes crear, abrir y borrar.
+- V cambia entre Todo, Listas y Albumes. En Listas puedes crear, abrir y borrar.
 - Los albumes sin caratula la buscan en MusicBrainz y Cover Art Archive: se envian
   el artista y el album. Se desactiva en Portada (tecla P).
 
@@ -83,7 +86,9 @@ BUSCADOR Y FAVORITOS
   videos, listas, albumes y canciones.
 
 CONTROLES
-- F3 o el boton Controles: cambiar teclado y mando de cada consola.
+- F3 o el boton Controles: cambiar teclado y mando del launcher, de Videos y Musica, de
+  la musica que suena, del mando al ver un video, y de cada consola.
+- Las teclas de esta guia son las de fabrica. Las ayudas del launcher muestran las tuyas.
 - C (Start en el mando): anadir el juego elegido a colecciones.
 - Jugando: Esc pausa, F5 guarda estado, F8 carga estado.
 - Hay 6 ranuras por juego: se eligen desde la pausa o con F6 y F7.
@@ -119,7 +124,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ------------------------------------------------------------------------------
 
-VIZZIUZ LAUNCHER 1.3
+VIZZIUZ LAUNCHER 1.3.1
 Lightweight game launcher and emulator for Windows 10 or later (64-bit).
 
 GETTING STARTED
@@ -172,6 +177,9 @@ VIDEOS AND MUSIC
 - F: favorite. Favorites are listed first in their tab, and all together in Favorites.
 - F5 rescans the folders. The "Add folder" card at the end adds or removes
   them; removing a folder does not delete any file.
+- Personal folders: G ("To folder") puts a video in a folder of yours, or in a new one.
+  It is then listed inside that folder only. You can rename, fill and delete folders;
+  the videos are kept. On the controller: X / Square > Options.
 
 MUSIC WITH VLC OR MPC-BE
 - Pick VLC or MPC-BE with the Player button in Music. It plays without opening its window and
@@ -182,7 +190,7 @@ MUSIC WITH VLC OR MPC-BE
 - Del removes the selected song or album from the launcher; the file is kept.
   To get it back: Add > Show removed music again.
 - F stars a song. G adds it to one of your playlists, or to a new one.
-- V shows only your playlists: create, open and delete them there.
+- V switches between All, Playlists and Albums. Create, open and delete in Playlists.
 - Albums without a cover look for one on MusicBrainz and the Cover Art Archive: the
   artist and album names are sent. Turn it off under Cover (P key).
 
@@ -203,7 +211,9 @@ SEARCH AND FAVORITES
   videos, playlists, albums and songs.
 
 CONTROLS
-- F3 or the Controls button: remap keyboard and controller per console.
+- F3 or the Controls button: remap keyboard and controller for the launcher, Videos and
+  Music, the music playing, the controller while watching a video, and each console.
+- Keys in this guide are the defaults. The hints in the launcher show yours.
 - C (Start on the controller): add the selected game to collections.
 - In game: Esc pause, F5 save state, F8 load state.
 - 6 slots per game: pick them from the pause menu or with F6 and F7.

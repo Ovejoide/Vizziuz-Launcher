@@ -3,9 +3,12 @@
 #pragma once
 #include "pistas.h"
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
+
+struct Grupo;
 
 struct Medio {                  // un video o una cancion
     std::string ruta, nombre;
@@ -15,6 +18,8 @@ struct Medio {                  // un video o una cancion
     std::string poster, texto;  // imagen y .txt propios junto al archivo ("" si no hay)
     bool agregado = false;      // video o cancion suelta, elegido uno por uno (se puede quitar)
     std::string album, deGrupo; // solo dentro de una lista: su album y el id de su grupo
+    std::shared_ptr<const Grupo> de;   // solo dentro de una carpeta personal: de donde salio, para
+    int enDe = 0;                      // conservar su portada y sus datos (y su puesto alli)
     std::string id() const { return "arc:" + ruta; }
 };
 
@@ -29,7 +34,8 @@ struct Grupo {
     std::string poster, texto;  // imagen y descripcion propias ("" si no hay)
     std::vector<Medio> medios;
     int lista = 0;              // 0 = no es una lista; -1 = Favoritas; >0 = una lista propia
-    bool suelto() const { return medios.size() == 1 && !serie && !lista; }   // pelicula o cancion
+    int carpeta = 0;            // > 0 = carpeta personal de videos ("car:N")
+    bool suelto() const { return medios.size() == 1 && !serie && !lista && !carpeta; }   // pelicula o cancion
 };
 
 struct ListaPropia {           // canciones elegidas por el usuario, en el orden en que las agrego
@@ -51,6 +57,8 @@ public:
     std::vector<Grupo> videos, musica;
     std::set<std::string> ocultas;                   // canciones quitadas que siguen en una carpeta agregada
     std::vector<ListaPropia> listas;
+    std::vector<ListaPropia> carpetas;               // carpetas personales de videos
+    std::vector<Grupo> videosBase;                   // lo que hay en disco, sin las carpetas personales
     std::set<std::string> favoritos;                 // ids de grupo o, en musica, tambien de cancion
     std::map<std::string, long long> vistos;         // id de archivo -> ultima vez que se abrio
     std::map<std::string, int> progresos;            // id de archivo -> segundo en que se quedo
@@ -81,6 +89,12 @@ public:
     void quitarDeLista(int id, const std::string& ruta);
     void renombrarLista(int id, const std::string& nombre);
     void borrarLista(int id);                                   // las canciones quedan
+    // Carpetas personales: un video esta como mucho en una, y entonces solo se ve dentro de ella
+    int crearCarpeta(const std::string& nombre);                // devuelve su numero
+    void ponerEnCarpeta(int id, const std::string& ruta, bool poner);
+    void renombrarCarpeta(int id, const std::string& nombre);
+    void borrarCarpeta(int id);                                 // los videos vuelven a su sitio
+    const ListaPropia* carpetaDe(const std::string& ruta) const;   // nullptr si no esta en ninguna
     void visto(const std::string& id);
     void progreso(const std::string& id, int segundos, int duracion);   // con el 90% queda como visto
     void marcar(const std::string& id, bool visto);
@@ -98,6 +112,8 @@ public:
 private:
     std::string archivo, favoritas = "Favoritas";
     void armarListas();                              // las listas van al final de "musica", como un album mas
+    void armarCarpetas();                            // rehace "videos" desde "videosBase"
+    ListaPropia* carpeta(int id);
     ListaPropia* lista(int id);
     void guardar() const;
 };
