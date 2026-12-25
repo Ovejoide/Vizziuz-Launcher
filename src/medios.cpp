@@ -813,6 +813,7 @@ void Medios::renombrarLista(int id, const std::string& nombre) {
 
 void Medios::borrarLista(int id) {
     listas.erase(std::remove_if(listas.begin(), listas.end(), [id](const ListaPropia& l) { return l.id == id; }), listas.end());
+    favoritos.erase("lis:" + std::to_string(id));               // el numero puede volver a usarse
     guardar();
     armarListas();
 }

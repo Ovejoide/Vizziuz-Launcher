@@ -1,4 +1,6 @@
 #include "biblioteca.h"
+#include "json.h"
+#include <map>
 #include "datos.h"
 #include "doom.h"
 #include <algorithm>
@@ -261,6 +263,7 @@ void Biblioteca::escanear() {
     juegos.clear();
     buscarSteam();
     buscarEpic();
+    buscarEpicNuevo();
     buscarItch();
     buscarRoms();
     buscarDoom();
@@ -327,6 +330,46 @@ void Biblioteca::buscarEpic() {
         g.id = "epic:" + app; g.nombre = nombre; g.tienda = "Epic"; g.carpeta = donde;
         g.destino = "com.epicgames.launcher://apps/" + valor(s, "CatalogNamespace") + "%3A" +
                     valor(s, "CatalogItemId") + "%3A" + app + "?action=launch&silent=true";
+        anadir(g);
+    }
+}
+
+// Desde finales de 2026 Epic se instala por usuario y ya no deja archivos .item: anota cada cambio como una linea
+// JSON en installations.jsonl, y de cada juego vale la ultima
+void Biblioteca::buscarEpicNuevo() {
+    std::string dir = entorno("VIZ_EPIC2");
+    if (dir.empty()) {
+        const std::string local = entorno("LOCALAPPDATA");
+        if (local.empty()) return;
+        dir = utf8(ruta(local) / "com.epicgames.eglv2");
+    }
+    std::istringstream lineas(leer(ruta(dir) / "installations.jsonl"));
+    std::map<std::string, Json> juegosEpic;
+    for (std::string l; std::getline(lineas, l);) {
+        const Json j = Json::leer(l);
+        if (!j["installationId"].str.empty()) juegosEpic[j["installationId"].str] = j;
+    }
+    if (juegosEpic.empty()) return;
+    const Json catalogo = Json::leer(leer(ruta(dir) / "cache" / "prod" / "catalog-cache.json"));     // nombres y categorias
+    for (const auto& p : juegosEpic) {
+        const Json& j = p.second;
+        const std::string app = j["artifactId"].str, donde = j["dir"].str, exe = j["launchExecutable"].str, item = j["itemId"].str;
+        // Sin .exe propio o con "padre" es contenido extra. "version" vacia: aun no se termino de instalar
+        if (app.empty() || donde.empty() || exe.empty() || j["version"].str.empty() || !j["parentInstallationId"].str.empty() ||
+            j["isFab"].num != 0) continue;
+        std::error_code ec;
+        if (!fs::is_regular_file(ruta(donde) / ruta(exe), ec)) continue;             // desinstalado
+        const Json& ficha = catalogo["items"][item.c_str()]["item"];
+        std::string nombre = ficha["title"].str;
+        const std::vector<Json>& categorias = ficha["categories"].hijos;
+        bool juego = categorias.empty() ? app.rfind("UE_", 0) != 0 : false;          // el motor Unreal no es un juego
+        for (const Json& c : categorias) juego = juego || c["path"].str == "games" || c.str == "games";
+        if (!juego) continue;
+        if (nombre.empty()) nombre = valor(leer(ruta(dir) / "import-scan" / "v1-items" / (p.first + ".item")), "DisplayName");
+        if (nombre.empty()) nombre = utf8(ruta(donde).filename());
+        Juego g;
+        g.id = "epic:" + app; g.nombre = nombre; g.tienda = "Epic"; g.carpeta = donde;
+        g.destino = "com.epicgames.launcher://apps/" + j["namespace"].str + "%3A" + item + "%3A" + app + "?action=launch&silent=true";
         anadir(g);
     }
 }

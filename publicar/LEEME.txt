@@ -1,4 +1,4 @@
-﻿VIZZIUZ LAUNCHER 1.2.1
+﻿VIZZIUZ LAUNCHER 1.3
 Launcher de juegos y emulador ligero para Windows 10 o superior (64 bits).
 
 EMPEZAR
@@ -49,7 +49,7 @@ VIDEOS Y MUSICA
 - Datos de series y peliculas (opcional): crea tu clave en themoviedb.org,
   pulsa F2, pegala despues de tmdb= , guarda y pulsa F5. Sin clave, o si no se
   encuentra, se usa la miniatura de Windows y el nombre del archivo.
-- F: favorito. Los favoritos salen primero en su pestana.
+- F: favorito. Los favoritos salen primero en su pestana, y todos juntos en Favoritos.
 - F5 vuelve a revisar las carpetas. La tarjeta "Agregar carpeta", al final,
   permite agregar o quitar; quitar una carpeta no borra ningun archivo.
 
@@ -62,6 +62,7 @@ MUSICA CON VLC O MPC-BE
 - Supr quita del launcher la cancion o el album elegido; el archivo no se borra.
   Para recuperarlo: Agregar > Volver a mostrar lo quitado.
 - F marca una cancion con estrella. G la agrega a una lista tuya, o a una nueva.
+- V muestra solo tus listas: ahi puedes crear, abrir y borrar.
 - Los albumes sin caratula la buscan en MusicBrainz y Cover Art Archive: se envian
   el artista y el album. Se desactiva en Portada (tecla P).
 
@@ -74,6 +75,13 @@ EDITAR PORTADAS (juegos, series y peliculas)
 - Puedes elegir una imagen tuya (o arrastrarla a la ventana), buscar otra en
   internet, buscar con otro nombre si se equivoco, o volver a la automatica.
 
+BUSCADOR Y FAVORITOS
+- En Todos, el buscador (tecla /) encuentra juegos, colecciones, series, videos,
+  capitulos, canciones y listas, por su titulo o por el nombre del archivo. En las
+  demas pestanas busca solo ahi. La x lo borra todo; Retroceso, letra por letra.
+- Favoritos reune lo que marques con F: juegos, colecciones, series, peliculas,
+  videos, listas, albumes y canciones.
+
 CONTROLES
 - F3 o el boton Controles: cambiar teclado y mando de cada consola.
 - C (Start en el mando): anadir el juego elegido a colecciones.
@@ -85,7 +93,7 @@ CONTROLES
 RECIENTES Y COLECCIONES
 - Recientes muestra los ultimos 20 juegos abiertos.
 - Colecciones trae Pendientes y Terminados; puedes crear las tuyas (por saga,
-  por ejemplo) y borrarlas. Borrar una coleccion no borra ningun juego.
+  por ejemplo) y borrarlas con Supr. Borrar una coleccion no borra ningun juego.
 
 LOGROS (opcional, RetroAchievements)
 - Boton Logros (tecla L o R3 en el mando): entra con tu cuenta gratis de
@@ -111,7 +119,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ------------------------------------------------------------------------------
 
-VIZZIUZ LAUNCHER 1.2.1
+VIZZIUZ LAUNCHER 1.3
 Lightweight game launcher and emulator for Windows 10 or later (64-bit).
 
 GETTING STARTED
@@ -161,7 +169,7 @@ VIDEOS AND MUSIC
 - Series and movie data (optional): create your key at themoviedb.org, press F2,
   paste it after tmdb= , save and press F5. Without a key, or when nothing is
   found, the Windows thumbnail and the file name are used.
-- F: favorite. Favorites are listed first in their tab.
+- F: favorite. Favorites are listed first in their tab, and all together in Favorites.
 - F5 rescans the folders. The "Add folder" card at the end adds or removes
   them; removing a folder does not delete any file.
 
@@ -174,6 +182,7 @@ MUSIC WITH VLC OR MPC-BE
 - Del removes the selected song or album from the launcher; the file is kept.
   To get it back: Add > Show removed music again.
 - F stars a song. G adds it to one of your playlists, or to a new one.
+- V shows only your playlists: create, open and delete them there.
 - Albums without a cover look for one on MusicBrainz and the Cover Art Archive: the
   artist and album names are sent. Turn it off under Cover (P key).
 
@@ -186,6 +195,13 @@ EDITING COVERS (games, series and movies)
 - Pick your own image (or drag it onto the window), search another one online,
   search under another name if it matched wrong, or go back to automatic.
 
+SEARCH AND FAVORITES
+- In All, search (/ key) finds games, collections, series, videos, episodes, songs
+  and playlists, by title or file name. Other tabs search only there. The x clears
+  it; Backspace deletes one letter at a time.
+- Favorites gathers whatever you mark with F: games, collections, series, movies,
+  videos, playlists, albums and songs.
+
 CONTROLS
 - F3 or the Controls button: remap keyboard and controller per console.
 - C (Start on the controller): add the selected game to collections.
@@ -197,7 +213,7 @@ CONTROLS
 RECENT AND COLLECTIONS
 - Recent shows the last 20 games you opened.
 - Collections come with Backlog and Finished; you can create your own (per
-  series, for example) and delete them. Deleting one does not delete any game.
+  series, for example) and delete them with Del. Deleting one does not delete any game.
 
 ACHIEVEMENTS (optional, RetroAchievements)
 - Logros button (L key or R3 on the controller): sign in with your free

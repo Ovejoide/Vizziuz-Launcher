@@ -170,6 +170,7 @@ bool Dibujo::iniciar(SDL_Renderer* render) {
                        (px > .5f && dy <= (px - .45f) * 1.1f && ((radio >= .2f && radio <= .28f) || (radio >= .38f && radio <= .46f)));
             }
             if (cual == BAJAR) return trazo(.2f, .36f, .5f, .66f) || trazo(.5f, .66f, .8f, .36f);
+            if (cual == CERRAR) return trazo(.12f, .12f, .88f, .88f) || trazo(.12f, .88f, .88f, .12f);
             if (cual == PARAR) return std::fabs(px - .5f) <= .32f && std::fabs(py - .5f) <= .32f;
             if (cual == PAUSA) return std::fabs(py - .5f) <= .4f && ((px >= .16f && px <= .4f) || (px >= .6f && px <= .84f));
             if (cual == SEGUIR) return punta(.18f, .94f);

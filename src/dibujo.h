@@ -46,7 +46,7 @@ public:
     void borde(float x, float y, float w, float h, float radio, float grosor, SDL_Color c);
     void sombra(float x, float y, float w, float h, Uint8 alfa);
     void estrella(float x, float y, float tam, SDL_Color c, bool llena);
-    enum Icono { SEGUIR, PAUSA, SIGUIENTE, ANTERIOR, MEZCLAR, REPETIR, VOLUMEN, BAJAR, PARAR, N_ICONOS };
+    enum Icono { SEGUIR, PAUSA, SIGUIENTE, ANTERIOR, MEZCLAR, REPETIR, VOLUMEN, BAJAR, PARAR, CERRAR, N_ICONOS };
     void icono(Icono i, float x, float y, float tam, SDL_Color c);
     void fondo(float matiz, float wl, float hl);
     SDL_Texture* portada(const char* nombre, const char* sistema, int matiz, int forma,

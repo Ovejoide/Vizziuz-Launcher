@@ -174,7 +174,7 @@ struct App {
     int total() const {
         if (enCarpetas()) return (int)carpetas.size() + 1;
         if (enMedios() && grupo.empty() && !buscandoMusica()) return (int)lista.size() + 1;
-        return (int)lista.size();
+        return (int)(lista.size() + favs.size());
     }
     std::vector<int> juegosDe(const std::string& clave) const {
         std::vector<int> v;
@@ -182,8 +182,144 @@ struct App {
         return v;
     }
 
+    // --- Favoritos y el buscador de Todos: detras de los juegos ("lista") van colecciones, videos y musica ("favs") ---
+    enum { F_COLECCION, F_GRUPO, F_VIDEO, F_LISTA, F_ALBUM, F_CANCION };
+    struct Fav { int tipo; std::string id; int g = 0, m = 0; };      // g y m: puesto en med.videos o med.musica, y dentro
+    std::vector<Fav> favs;
+    bool desdeFav = false;                   // lo abierto se abrio desde Favoritos o el buscador: al volver, alli
+    std::string favVenia, favBusqueda;
+    int favPestana = 0;
+    bool enFavoritos() const { return std::string(SISTEMAS[sistema]) == "fav"; }
+    bool buscandoTodo() const { return std::string(SISTEMAS[sistema]) == "all" && !busqueda.empty(); }
+    bool conFavs() const { return enFavoritos() || buscandoTodo(); }
+    static std::string nombreArchivo(const std::string& ruta) {      // "" en los juegos de tiendas, que no tienen
+        if (ruta.find("://") != std::string::npos) return "";
+        const size_t barra = ruta.find_last_of("/\\");
+        return barra == std::string::npos ? "" : ruta.substr(barra + 1);
+    }
+    // Lo que se marca con la estrella: de un capitulo, su serie
+    std::string marcaDe(const Fav& f) const {
+        if (f.tipo == F_VIDEO && grupoFav(f).serie) return grupoFav(f).id;
+        return f.tipo == F_ALBUM && grupoFav(f).suelto() ? grupoFav(f).medios[0].id() : f.id;
+    }
+    const Fav* favSel() const {
+        const int i = sel - (int)lista.size();
+        return conFavs() && i >= 0 && i < (int)favs.size() ? &favs[i] : nullptr;
+    }
+    const Grupo& grupoFav(const Fav& f) const { return (f.tipo >= F_LISTA ? med.musica : med.videos)[f.g]; }
+    std::string nombreFav(const Fav& f) const {
+        if (f.tipo == F_COLECCION) return nombreColeccion(f.id.substr(4), es);
+        const Grupo& g = grupoFav(f);
+        return f.tipo == F_VIDEO || f.tipo == F_CANCION ? nombreMedio(g.medios[f.m]) : g.nombre;
+    }
+    void armarFavs(const std::string& q) {
+        bool hay = false;
+        for (const std::string& id : med.favoritos) hay = hay || id.compare(0, 4, "col:") != 0;
+        if (hay && !med.escaneado) { textos_.clear(); med.escanear(); }
+        std::vector<Fav> v;
+        for (const std::string& c : bib.todasColecciones()) if (med.favoritos.count("col:" + c)) v.push_back({F_COLECCION, "col:" + c});
+        if (hay) {
+            for (const bool serie : {true, false})
+                for (int i = 0; i < (int)med.videos.size(); ++i)
+                    if (med.videos[i].serie == serie && med.esFavorito(med.videos[i])) v.push_back({F_GRUPO, med.videos[i].id, i});
+            for (int i = 0; i < (int)med.videos.size(); ++i) {
+                const Grupo& g = med.videos[i];
+                for (int k = 0; !g.serie && !g.suelto() && k < (int)g.medios.size(); ++k)
+                    if (med.favoritos.count(g.medios[k].id())) v.push_back({F_VIDEO, g.medios[k].id(), i, k});
+            }
+            for (int i = 0; i < (int)med.musica.size(); ++i)
+                if (med.musica[i].lista > 0 && med.favoritos.count(med.musica[i].id)) v.push_back({F_LISTA, med.musica[i].id, i});
+            for (int i = 0; i < (int)med.musica.size(); ++i)
+                if (!med.musica[i].lista && !med.musica[i].suelto() && med.favoritos.count(med.musica[i].id)) v.push_back({F_ALBUM, med.musica[i].id, i});
+            for (int i = 0; i < (int)med.musica.size(); ++i)
+                for (int k = 0; !med.musica[i].lista && k < (int)med.musica[i].medios.size(); ++k)
+                    if (med.favoritos.count(med.musica[i].medios[k].id())) v.push_back({F_CANCION, med.musica[i].medios[k].id(), i, k});
+        }
+        for (const Fav& f : v) if (plano(nombreFav(f)).find(q) != std::string::npos) favs.push_back(f);
+    }
+    // Todo lo del launcher que coincida, por su titulo o por el nombre del archivo
+    void buscarTodo(const std::string& q) {
+        const bool hay = !med.carpetasVideo.empty() || !med.carpetasMusica.empty() || !med.archivosVideo.empty() || !med.archivosMusica.empty() || !med.listas.empty();
+        if (hay && !med.escaneado) { textos_.clear(); med.escanear(); }
+        const auto tiene = [&q](const std::string& t_) { return plano(t_).find(q) != std::string::npos; };
+        const auto porArchivo = [&](const Medio& a) { return tiene(nombreArchivo(a.ruta)); };
+        for (const std::string& c : bib.todasColecciones()) if (tiene(nombreColeccion(c, es))) favs.push_back({F_COLECCION, "col:" + c});
+        if (!hay) return;
+        std::vector<Fav> dentro;             // capitulos y videos de carpetas, al final de los videos
+        for (const bool serie : {true, false})
+            for (int i = 0; i < (int)med.videos.size(); ++i) {
+                const Grupo& g = med.videos[i];
+                if (g.serie != serie) continue;
+                const bool suya = tiene(g.nombre) || (g.suelto() && porArchivo(g.medios[0]));
+                if (suya) favs.push_back({F_GRUPO, g.id, i});
+                // Si ya sale la serie, sus archivos se llaman igual: solo los que coincidan por su propio titulo
+                for (int k = 0; !g.suelto() && k < (int)g.medios.size(); ++k)
+                    if (tiene(g.medios[k].nombre) || (!suya && porArchivo(g.medios[k]))) dentro.push_back({F_VIDEO, g.medios[k].id(), i, k});
+            }
+        favs.insert(favs.end(), dentro.begin(), dentro.end());
+        for (int i = 0; i < (int)med.musica.size(); ++i)
+            if (med.musica[i].lista > 0 && tiene(med.musica[i].nombre)) favs.push_back({F_LISTA, med.musica[i].id, i});
+        std::vector<Fav> canciones_;
+        for (int i = 0; i < (int)med.musica.size(); ++i) {
+            const Grupo& g = med.musica[i];
+            if (g.lista) continue;
+            const bool suyo = !g.suelto() && (tiene(g.nombre) || tiene(g.artista));
+            if (suyo) favs.push_back({F_ALBUM, g.id, i});
+            for (int k = 0; k < (int)g.medios.size(); ++k)
+                if (tiene(g.medios[k].nombre) || (!suyo && (tiene(g.medios[k].artista) || porArchivo(g.medios[k])))) canciones_.push_back({F_CANCION, g.medios[k].id(), i, k});
+        }
+        favs.insert(favs.end(), canciones_.begin(), canciones_.end());
+        if (favs.size() > 400) favs.resize(400);
+    }
+    void refrescarFavs() {                   // sin mover lo elegido
+        const int puesto = sel;
+        filtrar();
+        pos = (float)(sel = std::clamp(puesto, 0, std::max(0, total() - 1)));
+    }
+    void irA(const char* cual) { for (int i = 0; i < N_SISTEMAS; ++i) if (std::string(SISTEMAS[i]) == cual) { cambiarSistema(i); return; } }
+    void abrirFav(const Fav f) {             // copia: cambiar de pestana rehace la lista
+        dejarDeEscribir();
+        if (f.tipo == F_CANCION && !enFavoritos()) { tocarAlbum(grupoFav(f), f.m); return; }      // desde ella, el resto de su album
+        if (f.tipo == F_CANCION) {           // desde ella, las demas canciones favoritas
+            std::vector<const Medio*> v;
+            bool ya = false;
+            for (const Fav& o : favs) {
+                ya = ya || o.id == f.id;
+                if (ya && o.tipo == F_CANCION) v.push_back(&grupoFav(o).medios[o.m]);
+            }
+            tocar(v, false, nombreFav(f));
+            return;
+        }
+        if (f.tipo == F_VIDEO) { reproducir(grupoFav(f), f.m); return; }
+        if (f.tipo == F_GRUPO && grupoFav(f).suelto()) { reproducir(grupoFav(f), 0); return; }
+        const std::string escrito = busqueda;
+        const int pestana = sistema;
+        busqueda.clear();
+        soloListas = false;
+        irA(f.tipo == F_COLECCION ? "col" : f.tipo == F_GRUPO ? "vid" : "mus");
+        if (f.tipo == F_COLECCION) {
+            coleccion = f.id.substr(4);
+            filtrar();
+        } else {
+            for (int i = 0; i < (int)lista.size(); ++i) if (grupos()[lista[i]].id == f.id) sel = i;
+            abrirGrupo();
+        }
+        desdeFav = true;
+        favVenia = f.id;
+        favBusqueda = escrito;
+        favPestana = pestana;
+    }
+    void volverAFavoritos() {
+        const std::string venia = favVenia;
+        busqueda = favBusqueda;
+        cambiarSistema(favPestana);
+        for (int i = 0; i < (int)favs.size(); ++i) if (favs[i].id == venia) sel = (int)lista.size() + i;
+        pos = (float)sel;
+    }
+
     void filtrar(int mantener = -1) {
         lista.clear();
+        favs.clear();
         carpetas.clear();
         std::string k = SISTEMAS[sistema], q = plano(busqueda);
         if (enMedios()) { filtrarMedios(q); return; }
@@ -198,18 +334,20 @@ struct App {
             const Juego& g = bib.juegos[i];
             bool entra = k == "all" || (k == "fav" ? g.favorito : k == "rec" ? g.ultima > 0 || g.segundos > 0
                          : k == "col" ? Biblioteca::en(g, coleccion) : k == g.sistema);
-            if (entra && plano(g.nombre).find(q) != std::string::npos) lista.push_back(i);
+            if (entra && (plano(g.nombre).find(q) != std::string::npos || (k == "all" && plano(nombreArchivo(g.destino)).find(q) != std::string::npos))) lista.push_back(i);
         }
         if (k == "rec") {          // el ultimo abierto primero; los jugados antes de anotar la fecha, al final
             std::stable_sort(lista.begin(), lista.end(), [this](int a, int b) { return bib.juegos[a].ultima > bib.juegos[b].ultima; });
             if (lista.size() > 20) lista.resize(20);
         }
+        if (k == "fav") armarFavs(q);
+        else if (buscandoTodo()) buscarTodo(q);
         auto it = std::find(lista.begin(), lista.end(), mantener);
         sel = it != lista.end() ? (int)(it - lista.begin()) : 0;
         pos = (float)sel;
     }
 
-    Juego* actual() { return enMedios() || lista.empty() ? nullptr : &bib.juegos[lista[sel]]; }
+    Juego* actual() { return enMedios() || enCarpetas() || sel >= (int)lista.size() ? nullptr : &bib.juegos[lista[sel]]; }
     int indiceActual() { return actual() ? (int)(actual() - bib.juegos.data()) : -1; }
     void elegir(int i) { enSeguir = false; if (total()) sel = std::clamp(i, 0, total() - 1); }
     // Las consolas sin juegos no salen en las pestanas
@@ -224,7 +362,7 @@ struct App {
         cambiarSistema(i);
     }
     void cambiarSistema(int i) {
-        enSeguir = false;
+        enSeguir = desdeFav = barraLibre = false;
         sistema = (i + N_SISTEMAS) % N_SISTEMAS;
         coleccion.clear();
         grupo.clear();
@@ -237,7 +375,40 @@ struct App {
         busqueda.clear();
         filtrar();
     }
+    // La coleccion elegida en la vista de carpetas, si la creo la persona (Pendientes y Terminados no se borran)
+    std::string coleccionPropiaSel() const {
+        if (!enCarpetas() || sel >= (int)carpetas.size()) return "";
+        const std::string& c = carpetas[sel];
+        return c == Biblioteca::PENDIENTES || c == Biblioteca::TERMINADOS ? "" : c;
+    }
+    bool confirmandoColeccion() const {
+        const std::string c = coleccionPropiaSel();
+        return !c.empty() && porQuitarMedio == "col:" + c && SDL_GetTicks() < porQuitarHasta;
+    }
+    void eliminarColeccion() {
+        const std::string c = coleccionPropiaSel();
+        if (c.empty()) {
+            if (enCarpetas() && sel < (int)carpetas.size())
+                notificar(es ? "Pendientes y Terminados vienen con el launcher y no se eliminan" : "Backlog and Finished come with the launcher and cannot be deleted", 3500);
+            return;
+        }
+        if (!confirmandoColeccion()) {
+            porQuitarMedio = "col:" + c;
+            porQuitarHasta = SDL_GetTicks() + 4000;
+            notificar(es ? u8"Pulsa otra vez para eliminar la colección. Los juegos no se borran."
+                         : "Press again to delete the collection. The games are kept.", 4000);
+            return;
+        }
+        porQuitarMedio.clear();
+        const int puesto = sel;
+        bib.borrarColeccion(c);
+        if (med.favoritos.count("col:" + c)) med.favorito("col:" + c);
+        filtrar();
+        pos = (float)(sel = std::clamp(puesto, 0, std::max(0, (int)carpetas.size() - 1)));
+        notificar(es ? u8"Colección eliminada" : "Collection deleted", 2500);
+    }
     void volverACarpetas() {
+        if (desdeFav) { volverAFavoritos(); return; }
         const std::string venia = coleccion;
         coleccion.clear();
         busqueda.clear();
@@ -266,13 +437,13 @@ struct App {
     void favoritoMusica() {
         const Grupo* g = grupoSel();
         const Medio* a = medioSel();
-        if (!g || (!a && g->lista)) return;
+        if (!g || (!a && g->lista < 0)) return;
         if (!a && g->suelto()) a = &g->medios[0];
         const std::string id = a ? a->id() : g->id, donde = g->id;
         const bool cancion = a != nullptr;
         med.favorito(id);
-        if (cancion) notificar(med.favoritos.count(id) ? (es ? "Agregada a Favoritas" : "Added to Favorites")
-                                                       : (es ? "Quitada de Favoritas" : "Removed from Favorites"), 2500);
+        avisarFavorito(id);
+        (void)cancion;
         quedarse(donde);
     }
     // Vuelve a filtrar sin perder de vista ese album, que puede haber cambiado de puesto
@@ -284,13 +455,40 @@ struct App {
         for (int i = 0; i < (int)lista.size(); ++i) if (grupos()[lista[i]].id == id) sel = i;
         pos = (float)sel;
     }
+    void avisarFavorito(const std::string& id) {
+        notificar(med.favoritos.count(id) ? (es ? "Agregado a Favoritos" : "Added to Favorites")
+                                          : (es ? "Quitado de Favoritos" : "Removed from Favorites"), 2500);
+    }
     void favorito() {
         if (enMusica()) { favoritoMusica(); return; }
+        if (const Fav* f = favSel()) {
+            const std::string id = marcaDe(*f);
+            med.favorito(id);
+            avisarFavorito(id);
+            refrescarFavs();
+            return;
+        }
+        if (enCarpetas()) {
+            if (sel >= (int)carpetas.size()) return;
+            const std::string id = "col:" + carpetas[sel];
+            med.favorito(id);
+            avisarFavorito(id);
+            return;
+        }
         if (enMedios()) {                       // solo series, peliculas y albumes
             const Grupo* g = grupoSel();
-            if (!g || !grupo.empty()) return;
+            if (!g) return;
+            if (!grupo.empty()) {               // dentro de una serie se marca la serie; en una carpeta de videos, el video
+                const Medio* a = medioSel();
+                if (!a) return;
+                const std::string id = g->serie ? g->id : a->id();
+                med.favorito(id);
+                avisarFavorito(id);
+                return;
+            }
             const std::string id = g->id;
             med.favorito(id);
+            avisarFavorito(id);
             filtrar();
             for (int i = 0; i < (int)lista.size(); ++i) if (grupos()[lista[i]].id == id) sel = i;
             pos = (float)sel;
@@ -299,6 +497,7 @@ struct App {
         if (Juego* g = actual()) { g->favorito = !g->favorito; bib.guardar(); filtrar((int)(g - bib.juegos.data())); }
     }
     void lanzar() {
+        if (const Fav* f = favSel()) { abrirFav(*f); return; }
         if (enCarpetas()) { abrirCarpeta(); return; }
         if (enMedios()) { lanzarMedio(); return; }
         Juego* g = actual();
@@ -470,6 +669,16 @@ struct App {
         return g && !g->musica && g->suelto() ? &g->medios[0] : nullptr;
     }
 
+    // Vista de Musica con solo las listas: Favoritas y las propias. La ultima tarjeta crea una nueva
+    bool soloListas = false;
+    bool enMisListas() const { return enMusica() && soloListas && grupo.empty() && busqueda.empty(); }
+    void verListas(bool si) {
+        soloListas = si;
+        grupo.clear();
+        busqueda.clear();
+        sel = 0;
+        filtrar();
+    }
     std::string artistaDe(const Grupo& g) const { return g.varios ? (es ? "Varios artistas" : "Various artists") : g.artista; }
     void filtrarMedios(const std::string& q) {
         if (!med.escaneado) { textos_.clear(); med.escanear(); }
@@ -505,7 +714,7 @@ struct App {
             grupo.clear();
             const std::vector<Grupo>& v = grupos();
             for (int i = 0; i < (int)v.size(); ++i)
-                if (plano(v[i].nombre).find(q) != std::string::npos) lista.push_back(i);
+                if (plano(v[i].nombre).find(q) != std::string::npos && (!enMisListas() || v[i].lista)) lista.push_back(i);
             if (!enMusica() && med.porRecientes)
                 std::stable_sort(lista.begin(), lista.end(), [this, &v](int a, int b) { return med.ultimaVez(v[a]) > med.ultimaVez(v[b]); });
             if (enMusica() && med.porArtista) {          // por artista y, de cada uno, por ano; sin artista, al final
@@ -569,6 +778,7 @@ struct App {
     }
 
     void volverAGrupos() {
+        if (desdeFav) { volverAFavoritos(); return; }
         const std::string venia = grupo;
         grupo.clear();
         busqueda.clear();
@@ -597,7 +807,7 @@ struct App {
             return;
         }
         const Grupo* g = grupoSel();
-        if (!g) { if (grupo.empty() && !buscandoMusica()) agregarCarpeta(); return; }
+        if (!g) { if (enMisListas()) nuevaLista(); else if (grupo.empty() && !buscandoMusica()) agregarCarpeta(); return; }
         if (!g->suelto()) abrirGrupo();
         else if (g->musica) tocarAlbum(*g);
         else reproducir(*g, 0);
@@ -639,6 +849,8 @@ struct App {
     }
     void tocarElegido(bool aleatorio) {
         dejarDeEscribir();
+        if (const Grupo* g = enMusica() ? grupoSel() : nullptr; g && g->medios.empty())
+            notificar(es ? u8"Esta lista está vacía" : "This playlist is empty", 2500);
         if (const Grupo* g = enMusica() ? grupoSel() : nullptr) tocarAlbum(*g, 0, aleatorio);
     }
     void tocarTodo() {
@@ -905,7 +1117,7 @@ struct App {
         med.marcar(id, !med.terminados.count(id));
     }
     void alternarOrden() {
-        if (!enMedios() || !grupo.empty() || buscandoMusica()) return;
+        if (!enMedios() || !grupo.empty() || buscandoMusica() || enMisListas()) return;
         const Grupo* g = grupoSel();
         const std::string id = g ? g->id : "";
         if (enMusica()) med.ordenarMusica(!med.porArtista);
@@ -966,6 +1178,7 @@ struct App {
         const std::string donde = enMusica() && grupoSel() ? grupoSel()->id : "";
         med.favorito(a->id());
         if (enMusica()) quedarse(donde);
+        else if (conFavs()) refrescarFavs();
     }
     void mandoMusica(int b) {
         switch (b) {
@@ -1105,6 +1318,7 @@ struct App {
         SDL_RaiseWindow(ventana);
         if (c.empty()) return;
         if (med.agregar(enMusica(), c)) {
+            soloListas = false;
             grupo.clear();
             sel = 0;
             reescanear();
@@ -1135,6 +1349,7 @@ struct App {
                       es ? u8"Esos videos ya estaban o no son compatibles" : "Those videos were already there or are not supported", 3500);
             return;
         }
+        soloListas = false;
         grupo.clear();
         busqueda.clear();
         sel = 0;
@@ -1211,7 +1426,7 @@ struct App {
         return true;
     }
     // --- Opciones de Musica con el mando: lo que en el teclado tiene tecla propia ---
-    enum { O_SUENA, O_PAUSA, O_SIGUIENTE, O_ANTERIOR, O_BUSCAR, O_RENOMBRAR, O_LISTA, O_QUITAR, O_ORDEN, O_MEZCLAR, O_REPRODUCTOR, O_AGREGAR, O_ACTUALIZAR, O_CERRAR };
+    enum { O_VER, O_SUENA, O_PAUSA, O_SIGUIENTE, O_ANTERIOR, O_BUSCAR, O_RENOMBRAR, O_LISTA, O_QUITAR, O_ORDEN, O_MEZCLAR, O_REPRODUCTOR, O_AGREGAR, O_ACTUALIZAR, O_CERRAR };
     std::vector<int> accionesOpciones;
     void abrirOpciones() {
         dejarDeEscribir();
@@ -1236,7 +1451,8 @@ struct App {
         else if (g && g->lista > 0) sumar(O_RENOMBRAR, es ? u8"Renombrar la lista…" : u8"Rename the playlist…");
         if (g && g->lista > 0 && !a) sumar(O_QUITAR, es ? "Borrar la lista" : "Delete the playlist");
         else if (!quitables().empty()) sumar(O_QUITAR, es ? "Quitar del launcher" : "Remove from the launcher");
-        if (grupo.empty() && !buscandoMusica())
+        if (grupo.empty() && !buscandoMusica()) sumar(O_VER, soloListas ? (es ? u8"Ver toda la música" : "Show all music") : (es ? "Ver solo mis listas" : "Show only my playlists"));
+        if (grupo.empty() && !buscandoMusica() && !soloListas)
             sumar(O_ORDEN, std::string(es ? "Orden: " : "Sort: ") + (med.porArtista ? (es ? "Artista" : "Artist") : (es ? "Nombre" : "Name")));
         sumar(O_BUSCAR, es ? u8"Buscar…" : u8"Search…");
         sumar(O_MEZCLAR, es ? u8"Mezclar toda la música" : "Shuffle all music");
@@ -1267,6 +1483,7 @@ struct App {
         menu.cerrar();
         menuDe = MENU_NADA;
         switch (accion) {
+            case O_VER: verListas(!soloListas); break;
             case O_SUENA: abrirPantallaMusica(); break;
             case O_PAUSA: rmus.mandar(ReproductorMusica::PAUSA); break;
             case O_ANTERIOR: rmus.mandar(ReproductorMusica::ANTERIOR); break;
@@ -1319,10 +1536,25 @@ struct App {
         menu.opciones.push_back(es ? "Cerrar" : "Close");
         direccionHeld = 0;
     }
+    void nuevaLista() {                      // sin canciones todavia
+        dejarDeEscribir();
+        paraLista.clear();
+        volverA.clear();
+        menuDe = MENU_LISTA;
+        menu.abrir(es ? "Nueva lista" : "New playlist");
+        menu.opciones.clear();
+        menu.nombrar("");
+        direccionHeld = 0;
+    }
     std::string contar(int n) const { return std::to_string(n) + (n == 1 ? (es ? u8" canción" : " song") : (es ? " canciones" : " songs")); }
     void ponerEnLista(int id, const std::string& nombre) {
         const int n = med.ponerEnLista(id, paraLista);
         cerrarMenu();
+        if (paraLista.empty()) {
+            quedarse("lis:" + std::to_string(id));
+            notificar((es ? "Lista creada: " : "Playlist created: ") + nombre, 3000);
+            return;
+        }
         quedarse(volverA);
         notificar(n ? contar(n) + (es ? " en la lista " : " added to ") + nombre
                     : (es ? u8"Ya estaba en la lista " : "Already in ") + nombre, 3000);
@@ -1607,7 +1839,7 @@ struct App {
     }
     void cerrarMenu() { menu.cerrar(); menuDe = MENU_NADA; filtrar(indiceActual()); }
     void volverMenu() {
-        if (menu.nombrando && menuDe != MENU_RENOMBRAR) menu.dejarDeNombrar();
+        if (menu.nombrando && !menu.opciones.empty()) menu.dejarDeNombrar();
         else cerrarMenu();
     }
     void dibujarMenu() {
@@ -1721,6 +1953,7 @@ struct App {
             const std::string s = reloj(v->segundos);
             marca(s, x + w - d.medir(s, 12, true) - 24, y + h - 28);
         }
+        if (!g.serie && med.favoritos.count(a.id())) d.estrella(x + w - 30, y + 8, 22, BLANCO, true);
         std::string rotulo = tituloCapitulo(a);
         if (a.capitulo) {
             const std::string n = std::to_string(a.capitulo);
@@ -1772,6 +2005,8 @@ struct App {
                 for (const Programa& p : reproductoresMusica()) if (p.ruta == med.reproductorMusica) cual = p.nombre;
             pastilla((es ? "Reproductor: " : "Player: ") + cual, [this](int) { abrirReproductores(); });
             if (!buscandoMusica())
+                pastilla(soloListas ? (es ? "Ver: Mis listas" : "Show: My playlists") : (es ? "Ver: Todo" : "Show: All"), [this](int) { verListas(!soloListas); });
+            if (!buscandoMusica() && !soloListas)
                 pastilla(std::string(es ? "Orden: " : "Sort: ") + (med.porArtista ? (es ? "Artista" : "Artist") : (es ? "Nombre" : "Name")),
                          [this](int) { alternarOrden(); });
             return;
@@ -2032,6 +2267,8 @@ struct App {
         otro(med.terminados.count(id) ? (es ? "Quitar visto" : "Unmark") : (es ? "Marcar visto" : "Mark watched"),
              [this](int) { alternarVisto(); });
         otro(es ? "Portada" : "Cover", [this](int) { abrirPortada(); });
+        botonEstrella(xb, yb, med.favoritos.count(g.serie ? g.id : id) > 0, [this] { favorito(); });      // la serie entera, o este video
+        xb += 48;
         if (a->agregado)
             otro(confirmandoQuitar() ? (es ? "Confirmar" : "Confirm") : (es ? "Quitar" : "Remove"), [this](int) { quitarSueltos(); });
 
@@ -2168,7 +2405,7 @@ struct App {
             };
             if (c < 0) {
                 aLaDerecha((gi.lista ? (es ? u8"Lista  ·  " : u8"Playlist  ·  ") : (es ? u8"Álbum  ·  " : u8"Album  ·  ")) + contar((int)gi.medios.size()));
-                if (!gi.lista) estrella(med.esFavorito(gi));
+                if (gi.lista >= 0) estrella(med.esFavorito(gi));
                 const std::string de = artistaDe(gi);
                 if (!de.empty()) {
                     const float wa = (fin - xt) * .38f;
@@ -2215,7 +2452,7 @@ struct App {
             sumar(g.lista ? (es ? "Reproducir lista" : "Play playlist") : (es ? u8"Reproducir álbum" : "Play album"), 32, [this] { tocarElegido(false); });
             sumar(es ? "Aleatorio" : "Shuffle", 32, [this] { tocarElegido(true); });
         }
-        if (!g.lista) v.push_back({"", 38, [this] { favorito(); }});       // la estrella
+        if (g.lista >= 0) v.push_back({"", 38, [this] { favorito(); }});       // la estrella
         if (!g.lista) sumar(es ? "A una lista" : "To playlist", 32, [this] { abrirListas(); });
         sumar(es ? "Portada" : "Cover", 32, [this] { abrirPortada(); });
         sumar(es ? "Agregar" : "Add", 32, [this] { agregarCarpeta(); });
@@ -2246,6 +2483,14 @@ struct App {
         const Medio* a = medioSel();
         if (!g) {
             if (!grupo.empty() || !total()) return;
+            if (enMisListas()) {
+                centrado(es ? "Nueva lista" : "New playlist", cx, y, 34, BLANCO, true);
+                centrado(es ? u8"Créala aquí y después agrégale canciones con «A una lista»" : "Create it here, then add songs with \"To playlist\"", cx, y + 47, 15, alfa(BLANCO, 180));
+                const std::string s = es ? "Crear" : "Create";
+                const float wb = d.medir(s, 15, true) + 70;
+                boton(cx - wb / 2, y + 116, wb, s, true, [this](int) { nuevaLista(); });
+                return;
+            }
             const bool hay = hayMedios();
             centrado(hay ? (enMusica() ? (es ? "Agregar carpetas o canciones" : "Add folders or songs")
                                        : (es ? "Agregar carpetas o videos" : "Add folders or videos"))
@@ -2623,12 +2868,14 @@ struct App {
         else if (si || b == SDL_CONTROLLER_BUTTON_START) lanzar();
         else if (b == SDL_CONTROLLER_BUTTON_Y) favorito();
         else if (b == SDL_CONTROLLER_BUTTON_X && enMusica()) abrirOpciones();
+        else if (b == SDL_CONTROLLER_BUTTON_X && !coleccionPropiaSel().empty()) eliminarColeccion();
         else if (b == SDL_CONTROLLER_BUTTON_X) actualizar();
         else if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER) pasarSistema(-1);
         else if (b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) pasarSistema(1);
         else if (no && !busqueda.empty()) { busqueda.clear(); filtrar(); }
         else if (no && !coleccion.empty()) volverACarpetas();
         else if (no && !grupo.empty()) volverAGrupos();
+        else if (no && enMisListas()) verListas(false);
         else if (b == SDL_CONTROLLER_BUTTON_BACK) abrirControles();
         else if (b == SDL_CONTROLLER_BUTTON_RIGHTSTICK && enMedios()) abrirReproductores();
         else if (b == SDL_CONTROLLER_BUTTON_RIGHTSTICK) abrirCuenta();
@@ -2932,7 +3179,7 @@ struct App {
             return;
         }
         if (enMedios()) {                       // arrastrar una carpeta la agrega; un archivo, solo el
-            if (med.agregar(enMusica(), archivo)) { grupo.clear(); sel = 0; reescanear(); }
+            if (med.agregar(enMusica(), archivo)) { soloListas = false; grupo.clear(); sel = 0; reescanear(); }
             else if (enMusica() ? esAudio(archivo) : esVideo(archivo)) agregarSueltos({archivo});
             return;
         }
@@ -3007,6 +3254,12 @@ struct App {
         m = poner(poner(m, "{lb}", ps ? "L1" : "LB"), "{st}", ps ? "Options" : "Start");
         teclado.dibujar(d, W, H, es, m);
     }
+    void limpiarBusqueda() {
+        busqueda.clear();
+        sel = 0;
+        filtrar();
+        escribir();
+    }
     void borrarBusqueda() {
         if (busqueda.empty()) return;
         do {
@@ -3064,13 +3317,19 @@ struct App {
         d.caja(x, 22, 230, 34, 17, {255, 255, 255, (Uint8)(escribiendo ? 46 : 26)});
         if (escribiendo) d.borde(x, 22, 230, 34, 17, 1.5f, alfa(BLANCO, 170));
         std::string q = busqueda;
-        while (!q.empty() && d.medir(q, 14, false) > 192) {     // muestra el final si es largo
+        while (!q.empty() && d.medir(q, 14, false) > 174) {     // muestra el final si es largo
             size_t i = 0; siguienteCodigo(q, i); q.erase(0, i);
         }
-        if (q.empty() && !escribiendo) d.texto(enMedios() ? (es ? "Buscar" : "Search") : t().buscar, x + 16, 29, 14, alfa(BLANCO, 120));
+        if (q.empty() && !escribiendo) d.texto(std::string(SISTEMAS[sistema]) == "all" ? (es ? "Buscar en todo" : "Search everything") : enMedios() || enFavoritos() ? (es ? "Buscar" : "Search") : t().buscar, x + 16, 29, 14, alfa(BLANCO, 120));
         else d.texto(q, x + 16, 29, 14, BLANCO);
         if (escribiendo) d.caja(x + 17 + d.medir(q, 14, false), 30, 1.5f, 18, 1, BLANCO);
         zona(x, 22, 230, 34, [this](int) { escribir(); });
+        if (!busqueda.empty()) {                  // la x: borra todo de una vez y deja listo para escribir otra cosa
+            const float xc = x + 230 - 17;
+            d.caja(xc - 10, 29, 20, 20, 10, {255, 255, 255, 50});
+            d.icono(Dibujo::CERRAR, xc - 5, 34, 10, BLANCO);
+            zona(xc - 15, 22, 32, 34, [this](int) { limpiarBusqueda(); });
+        }
 
         const char* rotulo = es ? "Controles" : "Controls";
         const float wc = d.medir(rotulo, 14, true) + 32, xc = x - 12 - wc;
@@ -3095,6 +3354,9 @@ struct App {
         pc.dibujar(d, W, H, es, conMando, [this](float x, float y, float w, float h, std::function<void(int)> f) { zona(x, y, w, h, f); });
     }
 
+    // La barra de pestanas: sigue a la elegida, salvo que se mueva con sus flechas para mirar las demas
+    float barraX = 0, barraMeta = 0;
+    bool barraLibre = false, barraLista = false;
     void pestanas() {
         std::vector<int> v;
         std::vector<float> anchos;
@@ -3107,11 +3369,16 @@ struct App {
             total += anchos.back() + 6;
         }
         float x = (W - total) / 2;
-        if (total > W - 80) x = std::clamp(W / 2 - medio, W - 40 - total, 40.f);   // se desplazan con la elegida
+        const bool caben = total <= W - 80;
+        if (!caben) {
+            barraMeta = std::clamp(barraLibre ? barraMeta : W / 2 - medio, W - 40 - total, 40.f);
+            if (!barraLista) barraX = barraMeta;
+            x = barraX;
+        }
+        barraLista = !caben;
         for (size_t k = 0; k < v.size(); ++k) {
             const int i = v[k];
-            if (x < 30) d.texto(u8"\u2039", 16, 80, 18, BLANCO, true);
-            else if (x + anchos[k] > W - 30) { d.texto(u8"\u203a", W - 24, 80, 18, BLANCO, true); break; }
+            if (x < 30 || x + anchos[k] > W - 30) {}          // no cabe: se llega con las flechas
             else {
                 const bool on = i == sistema;
                 if (on) d.caja(x, 76, anchos[k], 32, 16, BLANCO);
@@ -3120,6 +3387,14 @@ struct App {
             }
             x += anchos[k] + 6;
         }
+        if (caben) return;
+        const float paso = (W - 80) * .6f, minimo = W - 40 - total;
+        auto flecha = [&](const char* s, float xf, float xz, float destino) {        // solo mueven la barra
+            d.texto(s, xf, 78, 22, BLANCO, true);
+            zona(xz, 70, 34, 42, [this, destino](int) { barraLibre = true; barraMeta = destino; });
+        };
+        if (barraMeta < 39.5f) flecha(u8"\u2039", 14, 0, std::min(40.f, barraMeta + paso));
+        if (barraMeta > minimo + .5f) flecha(u8"\u203a", W - 24, W - 34, std::max(minimo, barraMeta - paso));
     }
 
     void carrusel() {
@@ -3132,7 +3407,9 @@ struct App {
             std::string k = SISTEMAS[sistema];
             const Consola* c = consola(k);
             if (enMedios()) { centrado(t().vacio, cx, cy, 18, alfa(BLANCO, 180)); return; }
-            std::string msg = !busqueda.empty() || k == "fav" ? t().vacio
+            std::string msg = k == "fav" && busqueda.empty() ? std::string(es ? u8"Aquí verás todo lo que marques con ★: juegos, colecciones, series, películas, videos y música." : "Everything you star shows up here: games, collections, series, movies, videos and music.")
+                              : k == "all" && !busqueda.empty() ? std::string(es ? u8"No hay nada en el launcher con ese nombre" : "Nothing in the launcher has that name")
+                              : !busqueda.empty() || k == "fav" ? t().vacio
                               : k == "rec" ? std::string(es ? u8"Aquí aparecerán los juegos que vayas abriendo." : "Games you open will show up here.")
                               : k == "col" ? std::string(es ? u8"Esta colección está vacía. Elige un juego y pulsa C para añadirlo."
                                                             : "This collection is empty. Pick a game and press C to add it.") : (k == "all" || k == "PC") ? t().vacioPc
@@ -3157,8 +3434,11 @@ struct App {
             float dx = signo * (a * ancho * .74f + cerca * ancho * .3f);
             float op = std::clamp(a <= 3 ? 1 - a * .2f : .4f * (3.6f - a) / .6f, 0.f, 1.f);
             float w = ancho * esc, h = alto * esc, x = cx + dx - w / 2, y = cy - h / 2;
+            const Fav* f = conFavs() && i >= (int)lista.size() ? &favs[i - lista.size()] : nullptr;
+            if (f && f->tipo >= F_LISTA) { y += (h - w) / 2; h = w; }        // las caratulas de musica son cuadradas
             d.sombra(x, y + 14, w, h, (Uint8)(150 * op));
-            if (enCarpetas()) tarjeta(i, x, y, w, h, op);
+            if (f) tarjetaFav(*f, x, y, w, h, op);
+            else if (enCarpetas()) tarjeta(i, x, y, w, h, op);
             else if (enMedios()) tarjetaMedio(i, x, y, w, h, op);
             else d.imagen(portada(bib.juegos[lista[i]]), x, y, w, h, (Uint8)(255 * op));
             if (i == sel && a < .5f) d.borde(x - 3, y - 3, w + 6, h + 6, w * .055f + 3, 3, BLANCO);
@@ -3177,6 +3457,10 @@ struct App {
             d.borde(x, y, w, h, w * .055f, 1.5f, alfa(BLANCO, (Uint8)(60 * op)));
             const float esc = std::min(w / 230.f, h / 345.f);
             centrado("+", x + w / 2, y + h * .26f, 90 * esc, {255, 255, 255, a});
+            if (enMisListas()) {
+                centrado(es ? "Nueva lista" : "New playlist", x + w / 2, y + h * .62f, 18 * esc, {255, 255, 255, a}, true);
+                return;
+            }
             if (!hayMedios())
                 centrado(es ? "Agregar" : "Add", x + w / 2, y + h * .62f,
                          18 * esc, {255, 255, 255, a}, true);
@@ -3207,9 +3491,17 @@ struct App {
     }
 
     // Carpeta de una coleccion: color propio, nombre y cuantos juegos tiene
+    void tarjetaFav(const Fav& f, float x, float y, float w, float h, float op) {
+        if (f.tipo == F_COLECCION) { tarjetaColeccion(f.id.substr(4), x, y, w, h, op); return; }
+        const Grupo& g = grupoFav(f);
+        d.imagen(f.tipo == F_VIDEO || f.tipo == F_CANCION ? portadaMedio(g, g.medios[f.m]) : portadaGrupo(g), x, y, w, h, (Uint8)(255 * op));
+    }
     void tarjeta(int i, float x, float y, float w, float h, float op) {
-        const bool nueva = i >= (int)carpetas.size();
-        const std::string nombre = nueva ? std::string(es ? u8"Nueva colección" : "New collection") : nombreColeccion(carpetas[i], es);
+        tarjetaColeccion(i >= (int)carpetas.size() ? std::string() : carpetas[i], x, y, w, h, op);
+    }
+    void tarjetaColeccion(const std::string& clave, float x, float y, float w, float h, float op) {      // "" = crear una
+        const bool nueva = clave.empty();
+        const std::string nombre = nueva ? std::string(es ? u8"Nueva colección" : "New collection") : nombreColeccion(clave, es);
         const SDL_Color c = {255, 255, 255, (Uint8)(255 * op)};
         d.caja(x, y, w, h, w * .055f, {28, 30, 40, (Uint8)(255 * op)});
         d.borde(x, y, w, h, w * .055f, 1.5f, alfa(BLANCO, (Uint8)(60 * op)));
@@ -3217,11 +3509,11 @@ struct App {
         if (nueva) centrado("+", cx, y + h * .26f, 90 * esc, c);
         else {
             unsigned n = 2166136261u;
-            for (unsigned char l : carpetas[i]) n = (n ^ l) * 16777619u;
+            for (unsigned char l : clave) n = (n ^ l) * 16777619u;
             static const SDL_Color tonos[] = {{224, 160, 72, 255}, {96, 190, 130, 255}, {112, 146, 232, 255},
                                               {200, 108, 188, 255}, {214, 96, 96, 255}, {88, 186, 196, 255}};
-            SDL_Color tono = carpetas[i] == Biblioteca::PENDIENTES ? tonos[0]
-                             : carpetas[i] == Biblioteca::TERMINADOS ? tonos[1] : tonos[2 + n % 4];
+            SDL_Color tono = clave == Biblioteca::PENDIENTES ? tonos[0]
+                             : clave == Biblioteca::TERMINADOS ? tonos[1] : tonos[2 + n % 4];
             tono.a = (Uint8)(255 * op);
             d.caja(cx - 62 * esc, y + h * .22f, 56 * esc, 24 * esc, 8 * esc, tono);        // pestana de la carpeta
             d.caja(cx - 62 * esc, y + h * .22f + 12 * esc, 124 * esc, 86 * esc, 10 * esc, tono);
@@ -3232,7 +3524,7 @@ struct App {
             ty += 24 * esc;
         }
         if (!nueva) {
-            const size_t cuantos = juegosDe(carpetas[i]).size();
+            const size_t cuantos = juegosDe(clave).size();
             centrado(std::to_string(cuantos) + (es ? (cuantos == 1 ? " juego" : " juegos") : (cuantos == 1 ? " game" : " games")),
                      cx, y + h - 34 * esc, 13 * esc, alfa(BLANCO, (Uint8)(150 * op)));
         }
@@ -3296,7 +3588,8 @@ struct App {
     void fichaCarpeta() {
         float cx = W / 2, y = H - 212;
         const bool nueva = sel >= (int)carpetas.size();
-        centrado(nueva ? std::string(es ? u8"Nueva colección" : "New collection") : nombreColeccion(carpetas[sel], es), cx, y, 34, BLANCO, true);
+        const bool fav = !nueva && med.favoritos.count("col:" + carpetas[sel]) > 0;
+        titulo(nueva ? std::string(es ? u8"Nueva colección" : "New collection") : nombreColeccion(carpetas[sel], es), y, fav);
         std::string detalle = es ? u8"Agrupa juegos por saga o como quieras" : "Group games by series or any way you like";
         if (!nueva) {
             const std::vector<int> v = juegosDe(carpetas[sel]);
@@ -3308,7 +3601,17 @@ struct App {
         centrado(detalle, cx, y + 47, 15, alfa(BLANCO, 180));
         const std::string abrir = nueva ? (es ? "Crear" : "Create") : (es ? "Abrir" : "Open");
         const float wb = d.medir(abrir, 15, true) + 70;
-        boton(cx - wb / 2, y + 116, wb, abrir, true, [this](int) { abrirCarpeta(); });
+        if (nueva) { boton(cx - wb / 2, y + 116, wb, abrir, true, [this](int) { abrirCarpeta(); }); return; }
+        if (coleccionPropiaSel().empty()) {
+            boton(cx - (wb + 48) / 2, y + 116, wb, abrir, true, [this](int) { abrirCarpeta(); });
+            botonEstrella(cx + (wb + 48) / 2 - 38, y + 116, fav, [this] { favorito(); });
+            return;
+        }
+        const std::string quitar_ = confirmandoColeccion() ? (es ? "Confirmar" : "Confirm") : (es ? "Eliminar" : "Delete");
+        const float wq = d.medir(quitar_, 15, true) + 32, x = cx - (wb + 58 + wq) / 2;
+        boton(x, y + 116, wb, abrir, true, [this](int) { abrirCarpeta(); });
+        botonEstrella(x + wb + 10, y + 116, fav, [this] { favorito(); });
+        boton(x + wb + 58, y + 116, wq, quitar_, false, [this](int) { eliminarColeccion(); });
     }
 
     // Encima del carrusel, dentro de una coleccion: volver a las carpetas
@@ -3350,14 +3653,15 @@ struct App {
         }
     }
 
+    std::string deDondeVino() const { return favBusqueda.empty() || std::string(SISTEMAS[favPestana]) == "fav" ? (es ? "Favoritos" : "Favorites") : (es ? u8"Búsqueda: " : "Search: ") + favBusqueda; }
     void miga() {
         std::string s, largo;
         if (const Grupo* g = enMedios() ? abierto() : nullptr) {
             largo = g->nombre;
-            s = std::string(u8"‹  ") + nombreSistema(sistema) + u8"  ·  ";
+            s = std::string(u8"‹  ") + (desdeFav ? deDondeVino() : std::string(nombreSistema(sistema))) + u8"  ·  ";
         }
         else if (std::string(SISTEMAS[sistema]) == "col" && !coleccion.empty())
-            s = std::string(u8"‹  ") + (es ? "Colecciones" : "Collections") + u8"  ·  " + nombreColeccion(coleccion, es);
+            s = std::string(u8"‹  ") + (desdeFav ? deDondeVino() : std::string(es ? "Colecciones" : "Collections")) + u8"  ·  " + nombreColeccion(coleccion, es);
         else return;
         const float ws = d.medir(s, 14, true);
         const float wl = largo.empty() ? 0 : std::min(520.f, d.medir(largo, 14, true) + 1);
@@ -3376,9 +3680,62 @@ struct App {
         d.corrido(nombre, x + extra, y, ancho + 1, 34, BLANCO, true);
     }
 
+    void fichaFav(const Fav& f) {
+        const float cx = W / 2, y = H - 212;
+        const bool marcado = med.favoritos.count(marcaDe(f)) > 0 || (f.tipo == F_GRUPO && med.esFavorito(grupoFav(f)));
+        titulo(nombreFav(f), y, marcado);
+        std::string detalle;
+        auto sumar = [&detalle](const std::string& s) { if (!s.empty()) detalle += (detalle.empty() ? "" : u8"  ·  ") + s; };
+        const Grupo* g = f.tipo == F_COLECCION ? nullptr : &grupoFav(f);
+        const bool suena = f.tipo == F_CANCION || f.tipo == F_VIDEO || (f.tipo == F_GRUPO && g->suelto());
+        if (!g) {
+            const size_t n = juegosDe(f.id.substr(4)).size();
+            sumar(es ? u8"Colección" : "Collection");
+            sumar(std::to_string(n) + (es ? (n == 1 ? " juego" : " juegos") : (n == 1 ? " game" : " games")));
+        } else if (f.tipo == F_GRUPO) {
+            const std::string n = std::to_string(g->medios.size());
+            sumar(g->serie ? "Serie" : g->suelto() ? (es ? u8"Película o video" : "Movie or video") : "Videos");
+            if (!g->suelto()) sumar(n + (g->serie ? (es ? u8" capítulos" : " episodes") : " videos"));
+            const Ficha* x = red.ficha(g->id);
+            if (x) sumar(x->genero);
+            if ((x && x->anio) || g->anio) sumar(std::to_string(x && x->anio ? x->anio : g->anio));
+        } else if (f.tipo == F_VIDEO) { sumar(g->serie ? (es ? u8"Capítulo" : "Episode") : "Video"); sumar(g->nombre); }
+        else if (f.tipo == F_CANCION) { sumar(es ? u8"Canción" : "Song"); sumar(g->medios[f.m].artista); if (!g->suelto()) sumar(g->nombre); }
+        else { sumar(f.tipo == F_LISTA ? (es ? "Lista" : "Playlist") : (es ? u8"Álbum" : "Album")); sumar(artistaDe(*g)); sumar(contar((int)g->medios.size())); }
+        if (suena && buscandoTodo()) sumar(nombreArchivo(g->medios[f.tipo == F_GRUPO ? 0 : f.m].ruta));      // pudo salir por el archivo
+        d.corrido(detalle, 40, y + 47, W - 80, 15, alfa(BLANCO, 180), false, true, true);
+
+        struct B { std::string s; float w; std::function<void()> f; };
+        std::vector<B> v;
+        auto poner_ = [&](const std::string& s, float margen, std::function<void()> h) { v.push_back({s, d.medir(s, 15, true) + margen, h}); };
+        poner_(suena ? (es ? "Reproducir" : "Play") : (es ? "Abrir" : "Open"), 70, [this] { lanzar(); });
+        if (f.tipo == F_LISTA || f.tipo == F_ALBUM) {
+            const std::string id = f.id;
+            auto toca = [this, id](bool azar) { for (const Grupo& o : med.musica) if (o.id == id) { tocarAlbum(o, 0, azar); return; } };
+            poner_(f.tipo == F_LISTA ? (es ? "Reproducir lista" : "Play playlist") : (es ? u8"Reproducir álbum" : "Play album"), 32, [toca] { toca(false); });
+            poner_(es ? "Aleatorio" : "Shuffle", 32, [toca] { toca(true); });
+        }
+        v.push_back({"", 38, [this] { favorito(); }});
+        float ancho_ = -10;
+        for (const B& b : v) ancho_ += b.w + 10;
+        float x = cx - ancho_ / 2;
+        for (size_t i = 0; i < v.size(); ++i) {
+            const std::function<void()> h = v[i].f;
+            if (v[i].s.empty()) botonEstrella(x, y + 116, marcado, h);
+            else boton(x, y + 116, v[i].w, v[i].s, i == 0, [h](int) { h(); });
+            x += v[i].w + 10;
+        }
+    }
+    void botonEstrella(float x, float y, bool llena, std::function<void()> h) {
+        d.caja(x, y, 38, 38, 19, {255, 255, 255, 30});
+        d.estrella(x + 9, y + 9, 20, BLANCO, llena);
+        zona(x, y, 38, 38, [h](int) { h(); });
+    }
+
     void ficha() {
         if (enCarpetas()) { if (total()) fichaCarpeta(); return; }
         if (enMedios()) { fichaMedio(); return; }
+        if (const Fav* f = favSel()) { fichaFav(*f); return; }
         Juego* g = actual();
         if (!g) return;
         float cx = W / 2, y = H - 212;
@@ -3440,9 +3797,17 @@ struct App {
             if (std::string(SISTEMAS[sistema]) == "col" && !coleccion.empty())
                 a.push_back({ps ? (es ? u8"Círculo" : "Circle") : "B", es ? "Volver" : "Back"});
         }
+        if (enFavoritos() || std::string(SISTEMAS[sistema]) == "all") for (auto& p : a) if (std::string(p.second) == t().buscar) p.second = es ? "Buscar" : "Search";
+        if (const Fav* f = favSel())
+            a[1].second = f->tipo == F_CANCION || f->tipo == F_VIDEO || (f->tipo == F_GRUPO && grupoFav(*f).suelto()) ? (es ? "Reproducir" : "Play") : (es ? "Abrir" : "Open");
         if (enCarpetas()) {                    // en las carpetas se abre, no se juega
             a[1].second = es ? "Abrir" : "Open";
-            a.erase(a.begin() + 2);
+            if (sel >= (int)carpetas.size()) a.erase(a.begin() + 2);
+            if (!coleccionPropiaSel().empty()) {
+                const char* borrar_ = es ? "Eliminar" : "Delete";
+                if (!conMando) a.push_back({es ? "Supr" : "Del", borrar_});
+                else for (auto& p : a) if (std::string(p.second) == t().actualizar) p.second = borrar_;
+            }
         }
         if (enMedios()) {
             const bool ps = mandos.esPlayStation();
@@ -3451,7 +3816,7 @@ struct App {
             const bool conFila = !pendientes().empty();
             if (conMando) {
                 a = {{u8"←→", t().mover}, {ps ? (es ? "Cruz" : "Cross") : "A", abrir}};
-                if (enMusica() ? medioSel() || !(grupoSel() && grupoSel()->lista) : grupo.empty()) a.push_back({ps ? (es ? u8"Triángulo" : "Triangle") : "Y", t().favorito});
+                if (enMusica() ? medioSel() || !(grupoSel() && grupoSel()->lista < 0) : grupo.empty() || medioSel()) a.push_back({ps ? (es ? u8"Triángulo" : "Triangle") : "Y", t().favorito});
                 if (grupo.empty() && grupoSel() && grupoSel()->serie) a.push_back({ps ? "Options" : "Start", es ? "Continuar" : "Resume"});
                 if (peliculaSel()) a.push_back({ps ? "Options" : "Start", es ? "Vista" : "Watched"});
                 if (conTemporadas()) a.push_back({u8"↑↓", es ? "Temporada" : "Season"});
@@ -3471,14 +3836,14 @@ struct App {
                 if (!grupo.empty()) a.push_back({ps ? (es ? u8"Círculo" : "Circle") : "B", es ? "Volver" : "Back"});
             } else {
                 a = {{u8"←→", t().mover}, {"Enter", abrir}};
-                const bool enL = enMusica() && grupoSel() && grupoSel()->lista, conF = enMusica() ? medioSel() || !enL : grupo.empty();
+                const bool enL = enMusica() && grupoSel() && grupoSel()->lista, conF = enMusica() ? medioSel() || !enL || grupoSel()->lista > 0 : grupo.empty() || medioSel();
                 if (conF) a.push_back({"F", t().favorito});
                 if (grupo.empty() && grupoSel() && grupoSel()->serie) a.push_back({"C", es ? "Continuar" : "Resume"});
                 if (peliculaSel()) a.push_back({"V", es ? "Vista" : "Watched"});
                 if (conTemporadas()) a.push_back({u8"↑↓", es ? "Temporada" : "Season"});
                 if (conFila) a.push_back({enLaFila() ? u8"↓" : u8"↑", enLaFila() ? (es ? "Portadas" : "Covers") : (es ? "Seguir viendo" : "Continue")});
                 if (enCapitulos()) a.push_back({"V", es ? "Visto" : "Watched"});
-                else if (grupo.empty() && !buscandoMusica()) a.push_back({"O", es ? "Orden" : "Sort"});
+                else if (grupo.empty() && !buscandoMusica() && !enMisListas()) a.push_back({"O", es ? "Orden" : "Sort"});
                 if (enMusica() && grupoSel()) {
                     if (conF) a.push_back({"G", es ? "A lista" : "Playlist"});
                     if (enL && (medioSel() || grupoSel()->lista > 0)) a.push_back({es ? "Supr" : "Del", medioSel() ? (es ? "Quitar" : "Remove") : (es ? "Borrar" : "Delete")});
@@ -3490,7 +3855,8 @@ struct App {
                 a.push_back({conTemporadas() || conFila ? "Q E" : u8"↑↓ Q E", es ? u8"Pestaña" : "Tab"});
                 a.push_back({"/", es ? "Buscar" : "Search"}); if (enMusica() && !quitables().empty()) a.push_back({es ? "Supr" : "Del", es ? "Quitar" : "Remove"});
                 else a.push_back({"P", portadas});
-                a.push_back({"F5", t().actualizar});
+                if (enMusica() && grupo.empty() && !buscandoMusica()) a.push_back({"V", soloListas ? (es ? "Ver todo" : "Show all") : (es ? "Mis listas" : "Playlists")});
+                else a.push_back({"F5", t().actualizar});
                 if (!enMusica()) a.push_back({"F2", t().claves});
                 if (!grupo.empty()) a.push_back({es ? "Retroceso" : "Backspace", es ? "Volver" : "Back"});
             }
@@ -3600,12 +3966,19 @@ struct App {
             const Medio* a = medioSel();
             const Ficha* f = red.ficha(a ? a->id() : g->id);
             metaM = (float)(f && f->matiz >= 0 ? f->matiz : matizDe(g->id));
+        } else if (const Fav* v = favSel()) {
+            const std::string id = v->tipo == F_CANCION ? grupoFav(*v).id : v->id;
+            const Ficha* f = red.ficha(v->id);
+            if (!f || f->matiz < 0) f = red.ficha(id);
+            metaM = (float)(f && f->matiz >= 0 ? f->matiz : matizDe(id));
         } else if (Juego* g = actual()) {
             const Ficha* f = red.ficha(g->id);
             metaM = (float)(f && f->portada == 1 ? f->matiz : g->matiz);
         }
         float dm = std::fmod(metaM - matiz + 540, 360.f) - 180;     // camino corto del color
-        bool mueve = std::fabs(metaP - pos) > .002f || std::fabs(dm) > .3f;
+        const float faltaBarra = barraMeta - barraX;
+        barraX = std::fabs(faltaBarra) > .5f ? barraX + faltaBarra * k : barraMeta;
+        const bool mueve = std::fabs(faltaBarra) > .5f || std::fabs(metaP - pos) > .002f || std::fabs(dm) > .3f;
         pos = mueve ? pos + (metaP - pos) * k : metaP;
         matiz = mueve ? matiz + dm * k : metaM;
         return mueve;
@@ -3715,6 +4088,7 @@ struct App {
         if (k == SDLK_UP && !pendientes().empty()) { entrarSeguir(); return; }
         if (conTemporadas() && (k == SDLK_UP || k == SDLK_DOWN)) { cambiarTemporada(k == SDLK_UP ? -1 : 1); return; }
         if (enMusica() && (k == SDLK_c || k == SDLK_a)) { tocarElegido(k == SDLK_a); return; }
+        if (enMusica() && grupo.empty() && !buscandoMusica() && k == SDLK_v) { verListas(!soloListas); return; }
         if (enMusica() && k == SDLK_m) { abrirPantallaMusica(); return; }
         if (enMusica() && k == SDLK_g) { abrirListas(); return; }
         if (enMusica() && k == SDLK_s) { tocarTodo(); return; }
@@ -3733,10 +4107,12 @@ struct App {
         else if (k == SDLK_f) favorito();
         else if (k == SDLK_c) abrirColecciones();
         else if (k == SDLK_p) abrirPortada();
+        else if (k == SDLK_BACKSPACE && !busqueda.empty()) { escribir(); borrarBusqueda(); }      // sigue editando lo buscado
         else if (k == SDLK_BACKSPACE && !grupo.empty()) volverAGrupos();
+        else if ((k == SDLK_BACKSPACE || k == SDLK_ESCAPE) && enMisListas()) verListas(false);
         else if (k == SDLK_BACKSPACE && !coleccion.empty()) volverACarpetas();
         else if (k == SDLK_F5) actualizar();
-        else if (k == SDLK_DELETE) { if (enMedios()) quitarSueltos(); else quitar(); }
+        else if (k == SDLK_DELETE) { if (enCarpetas()) eliminarColeccion(); else if (enMedios()) quitarSueltos(); else quitar(); }
         else if (k == SDLK_F2) red.abrirClaves();
         else if (k == SDLK_F3) abrirControles();
         else if (k == SDLK_l) abrirCuenta();

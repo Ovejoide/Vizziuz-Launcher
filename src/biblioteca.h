@@ -58,6 +58,7 @@ private:
     void anadir(Juego g);
     void buscarSteam();
     void buscarEpic();
+    void buscarEpicNuevo();
     void buscarItch();
     void buscarRoms();
     void buscarDoom();

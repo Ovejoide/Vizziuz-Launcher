@@ -21,7 +21,8 @@ La guía completa está en `LEEME.txt`.
 - Videos: series y películas agrupadas solas, "Seguir viendo", siguiente capítulo y salto de opening con VLC, MPC-BE, MPC-HC o mpv. Sinopsis desde TMDB (opcional, con tu clave) y portadas editables.
 - Música: álbumes, artistas, favoritas y listas propias, con reproductor integrado usando VLC o MPC-BE, teclas multimedia mientras juegas y carátulas de MusicBrainz y Cover Art Archive.
 - TMDB: This product uses the TMDB API but is not endorsed or certified by TMDB.
-- Ranuras de guardado con miniatura, avance rápido, capturas, recientes, colecciones, favoritos y tiempo jugado.
+- Ranuras de guardado con miniatura, avance rápido, capturas, recientes, colecciones y tiempo jugado.
+- Buscador general por título o nombre de archivo, y Favoritos con juegos, colecciones, series, películas, videos, listas y canciones.
 - Logros de RetroAchievements (opcional), portadas de SteamGridDB y datos de RAWG.
 - Teclado, mouse y mando, con teclado en pantalla. Español e inglés.
 - Avisa cuando hay una versión nueva: al abrirse consulta GitHub, sin descargar ni instalar nada solo.
@@ -46,7 +47,7 @@ Lightweight game launcher and emulator for Windows 10 or later (64-bit).
 
 **Download:** from [Releases](../../releases/latest), run the `Setup.exe` installer, or get the `.zip`, extract it, run `descargar_nucleos.bat` once (with internet) and open `VizziuzLauncher.exe`. The full guide is in `LEEME.txt`.
 
-**Features:** PC games (Steam, Epic, itch.io and your own); NES, SNES, GB, GBC, GBA, DS, N64, PS1, Mega Drive, Master System, Game Gear, PC Engine, Arcade (FinalBurn Neo), MAME 2003-Plus and Dreamcast; Doom through Woof! (separate download); save slots with thumbnails, fast forward, screenshots, recents, collections, favorites and play time; video library with continue watching, next episode and intro skipping (VLC, MPC-BE, MPC-HC or mpv); music library with artists, favorites, playlists, a built-in player through VLC or MPC-BE, media keys while you play and covers from MusicBrainz and the Cover Art Archive; optional RetroAchievements, SteamGridDB covers, RAWG and TMDB data (this product uses the TMDB API but is not endorsed or certified by TMDB); keyboard, mouse and gamepad with an on-screen keyboard; Spanish and English. On start it asks GitHub whether there is a new version; nothing is downloaded or installed by itself.
+**Features:** PC games (Steam, Epic, itch.io and your own); NES, SNES, GB, GBC, GBA, DS, N64, PS1, Mega Drive, Master System, Game Gear, PC Engine, Arcade (FinalBurn Neo), MAME 2003-Plus and Dreamcast; Doom through Woof! (separate download); save slots with thumbnails, fast forward, screenshots, recents, collections and play time; one search for everything, by title or file name; favorites for games, collections, series, movies, videos, playlists and songs; video library with continue watching, next episode and intro skipping (VLC, MPC-BE, MPC-HC or mpv); music library with artists, favorites, playlists, a built-in player through VLC or MPC-BE, media keys while you play and covers from MusicBrainz and the Cover Art Archive; optional RetroAchievements, SteamGridDB covers, RAWG and TMDB data (this product uses the TMDB API but is not endorsed or certified by TMDB); keyboard, mouse and gamepad with an on-screen keyboard; Spanish and English. On start it asks GitHub whether there is a new version; nothing is downloaded or installed by itself.
 
 No games or BIOS files are included. Use only copies of what you own.
 
